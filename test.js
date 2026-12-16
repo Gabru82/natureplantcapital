@@ -1,0 +1,635 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { server } = require('./server');
+const { adminServer } = require('./admin-server');
+const db = require('./lib/db');
+
+const SQLITE_PATH = db.SQLITE_PATH;
+
+async function runTests() {
+  const hadSqlite = fs.existsSync(SQLITE_PATH);
+  const prevSqlite = hadSqlite ? fs.readFileSync(SQLITE_PATH) : null;
+  if (hadSqlite) {
+    fs.unlinkSync(SQLITE_PATH);
+  }
+  db.resetInitForTests();
+  await db.initDatabase();
+
+  await new Promise((resolve) => server.listen(0, resolve));
+  await new Promise((resolve) => adminServer.listen(0, resolve));
+
+  const userBaseUrl = `http://127.0.0.1:${server.address().port}`;
+  const adminBaseUrl = `http://127.0.0.1:${adminServer.address().port}`;
+
+  try {
+    // 1. User Website serves cleanly and has NO admin UI or admin API routes
+    const htmlRes = await fetch(`${userBaseUrl}/`);
+    assert.strictEqual(htmlRes.status, 200);
+    const html = await htmlRes.text();
+    assert.ok(html.includes('NaturePlant Capital'));
+    assert.ok(html.includes('No OTP'));
+    assert.ok(!html.includes('admin-login-form'));
+    assert.ok(!html.includes('admin123'));
+    assert.ok(!html.includes('fill-demo-btn'));
+    assert.ok(!html.includes('Try Demo Investor Account'));
+
+    // Demo account removed: logging in without registering first fails with 401
+    const demoLoginRes = await fetch(`${userBaseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'investor@natureplant.io', phone: '+919876543210' })
+    });
+    assert.strictEqual(demoLoginRes.status, 401);
+
+    const userAdminApiRes = await fetch(`${userBaseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@natureplant.io', passcode: 'admin123' })
+    });
+    assert.strictEqual(userAdminApiRes.status, 404);
+
+    // 1b. Standalone Admin Server serves its own admin UI cleanly
+    const adminHtmlRes = await fetch(`${adminBaseUrl}/`);
+    assert.strictEqual(adminHtmlRes.status, 200);
+    const adminHtml = await adminHtmlRes.text();
+    assert.ok(adminHtml.includes('NaturePlant Admin'));
+    assert.ok(!adminHtml.includes('admin123'));
+    const adminJsRes = await fetch(`${adminBaseUrl}/admin.js`);
+    assert.strictEqual(adminJsRes.status, 200);
+
+    // 2. Register with name, email, and phone (no OTP)
+    const testEmail = `test_${Date.now()}@example.com`;
+    const testPhone = '+91 99887 76655';
+    const regRes = await fetch(`${userBaseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Test Investor',
+        email: testEmail,
+        phone: testPhone
+      })
+    });
+    assert.strictEqual(regRes.status, 201);
+    const regData = await regRes.json();
+    assert.ok(regData.token);
+    assert.strictEqual(regData.user.walletBalance, 0);
+    const userId = regData.user.id;
+
+    // 3. Login with email + phone without OTP
+    const loginRes = await fetch(`${userBaseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: testEmail.toUpperCase(),
+        phone: '+919988776655'
+      })
+    });
+    assert.strictEqual(loginRes.status, 200);
+    const loginData = await loginRes.json();
+    const token = loginData.token;
+
+    // 4. Reject mismatched phone login
+    const badLoginRes = await fetch(`${userBaseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: testEmail, phone: '+911111111111' })
+    });
+    assert.strictEqual(badLoginRes.status, 401);
+
+    // 5. Fetch machines catalog and verify plant images
+    const machRes = await fetch(`${userBaseUrl}/api/machines`);
+    assert.strictEqual(machRes.status, 200);
+    const machData = await machRes.json();
+    assert.strictEqual(machData.machines.length, 6);
+    assert.strictEqual(machData.machines[0].minInvest, 299);
+    assert.strictEqual(machData.machines[0].durationDays, 10);
+    for (let idx = 0; idx < machData.machines.length; idx++) {
+      const m = machData.machines[idx];
+      if (idx > 0) assert.ok(m.minInvest > machData.machines[idx - 1].minInvest);
+      const imgRes = await fetch(`${userBaseUrl}${m.image}`);
+      assert.strictEqual(imgRes.status, 200);
+    }
+
+    // 5b. Verify Payment QR info & QR image serves cleanly
+    const payInfoRes = await fetch(`${userBaseUrl}/api/payment-info`);
+    assert.strictEqual(payInfoRes.status, 200);
+    const payInfo = await payInfoRes.json();
+    assert.ok(payInfo.upiId);
+    const qrRes = await fetch(`${userBaseUrl}/api/payment-info/qr?am=1`);
+    assert.strictEqual(qrRes.status, 200);
+    assert.ok(qrRes.headers.get('content-type').startsWith('image/'));
+
+    // 6. UTR is strictly required and unique; ₹500 min, ₹1,00,000 max (QR-only)
+    const belowMinRes = await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ amount: 499, reference: '435109283000' })
+    });
+    assert.strictEqual(belowMinRes.status, 400);
+
+    const aboveMaxRes = await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ amount: 100001, reference: '435109283001' })
+    });
+    assert.strictEqual(aboveMaxRes.status, 400);
+
+    const minDepositRes = await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ amount: 500, reference: '435109283002' })
+    });
+    assert.strictEqual(minDepositRes.status, 201);
+
+    const missingUtrRes = await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ amount: 500, method: 'UPI / Instant Pay' })
+    });
+    assert.strictEqual(missingUtrRes.status, 400);
+
+    const depRes = await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ amount: 1000, method: 'UPI / Instant Pay', reference: '435109283746' })
+    });
+    assert.strictEqual(depRes.status, 201);
+    const depData = await depRes.json();
+    assert.strictEqual(depData.user.walletBalance, 0);
+    const pendingDepTxn = depData.transactions.find(
+      (t) => t.type === 'deposit' && t.status === 'pending' && t.amount === 1000
+    );
+    assert.ok(pendingDepTxn);
+    assert.strictEqual(pendingDepTxn.reference, '435109283746');
+
+    // Duplicate UTR rejected
+    const dupUtrRes = await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ amount: 500, method: 'UPI / Instant Pay', reference: '435109283746' })
+    });
+    assert.strictEqual(dupUtrRes.status, 409);
+
+    const admLoginRes = await fetch(`${adminBaseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@natureplant.io', passcode: 'admin123' })
+    });
+    assert.strictEqual(admLoginRes.status, 200);
+    const admData = await admLoginRes.json();
+    const adminToken = admData.token;
+
+    // Admin updates Payment UPI settings and user site reflects it
+    const admPayRes = await fetch(`${adminBaseUrl}/api/admin/payment-settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ upiId: 'natureplant.pay@okaxis', merchantName: 'NaturePlant Desk' })
+    });
+    assert.strictEqual(admPayRes.status, 200);
+    const updatedPayInfo = await (await fetch(`${userBaseUrl}/api/payment-info`)).json();
+    assert.strictEqual(updatedPayInfo.upiId, 'natureplant.pay@okaxis');
+
+    const admApproveDepRes = await fetch(`${adminBaseUrl}/api/admin/requests/${pendingDepTxn.id}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.strictEqual(admApproveDepRes.status, 200);
+
+    const meAfterDep = await (
+      await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    ).json();
+    assert.strictEqual(meAfterDep.user.walletBalance, 1000);
+    assert.strictEqual(meAfterDep.user.withdrawableBalance, 0);
+
+    // 6b. User CANNOT withdraw added/welcome money when earned return balance is ₹0
+    const addedWdFailRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 100, destination: 'Primary Bank' })
+    });
+    assert.strictEqual(addedWdFailRes.status, 400);
+
+    // 7. User invests ₹299 in starter plan (2.5x in 10 days -> ₹44.85/day)
+    const invRes = await fetch(`${userBaseUrl}/api/investments`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ machineId: 'agro-solar-x400', amount: 299 })
+    });
+    assert.strictEqual(invRes.status, 201);
+    const invData = await invRes.json();
+    assert.strictEqual(invData.user.walletBalance, 701);
+    assert.strictEqual(invData.investment.dailyReturn, 44.85);
+    assert.strictEqual(invData.investment.totalPayoutAtMaturity, 747.5);
+    const invId = invData.investment.id;
+
+    // Verify Standalone Admin Panel stores and lists this user's stored investment under All Users
+    const admOverview = await (
+      await fetch(`${adminBaseUrl}/api/admin/overview`, {
+        headers: { Authorization: `Bearer ${adminToken}` }
+      })
+    ).json();
+    const storedUser = admOverview.users.find((u) => u.id === userId);
+    assert.ok(storedUser);
+    assert.strictEqual(storedUser.storedInvestments.length, 1);
+    assert.strictEqual(storedUser.storedInvestments[0].id, invId);
+    assert.strictEqual(storedUser.storedInvestments[0].amount, 299);
+
+    // 8. Simulate +1 operating day and claim return
+    assert.strictEqual(
+      (
+        await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        })
+      ).status,
+      200
+    );
+
+    const claimRes = await fetch(`${userBaseUrl}/api/investments/${invId}/claim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.strictEqual(claimRes.status, 200);
+    const claimData = await claimRes.json();
+    assert.strictEqual(claimData.user.walletBalance, 745.85);
+    assert.strictEqual(claimData.user.withdrawableBalance, 44.85);
+
+    // Cannot withdraw yet because return balance (₹44.85) is below ₹100 minimum (NO referral popup code returned)
+    const lowReturnWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 100, destination: 'Primary Bank' })
+    });
+    assert.strictEqual(lowReturnWdRes.status, 400);
+    const lowReturnErr = await lowReturnWdRes.json();
+    assert.notStrictEqual(lowReturnErr.code, 'REFERRAL_INVESTMENT_REQUIRED');
+
+    // Collect 4 more days of returns (5 days total -> ₹224.25 earned returns)
+    for (let d = 0; d < 4; d++) {
+      await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    }
+    const claimMoreRes = await fetch(`${userBaseUrl}/api/investments/${invId}/claim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.strictEqual(claimMoreRes.status, 200);
+    const claimMoreData = await claimMoreRes.json();
+    assert.strictEqual(claimMoreData.user.walletBalance, 925.25);
+    assert.strictEqual(claimMoreData.user.withdrawableBalance, 224.25);
+
+    // 9. Enforce ₹100 min, ₹300 max, and return-balance-only withdrawal rules
+    assert.strictEqual(
+      (
+        await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ amount: 50, destination: 'Primary Bank' })
+        })
+      ).status,
+      400
+    );
+    assert.strictEqual(
+      (
+        await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ amount: 350, destination: 'Primary Bank' })
+        })
+      ).status,
+      400
+    );
+    // Cannot withdraw ₹250 when return balance is ₹224.25 (even though total wallet is ₹925.25)
+    assert.strictEqual(
+      (
+        await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ amount: 250, destination: 'Primary Bank' })
+        })
+      ).status,
+      400
+    );
+
+    // 9b. User HAS withdrawable balance (₹224.25), but 0 referrals -> blocked with REFERRAL_INVESTMENT_REQUIRED
+    const noRefWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 120, destination: 'Primary Bank' })
+    });
+    assert.strictEqual(noRefWdRes.status, 403);
+    const noRefWdData = await noRefWdRes.json();
+    assert.strictEqual(noRefWdData.code, 'REFERRAL_INVESTMENT_REQUIRED');
+    assert.strictEqual(noRefWdData.totalReferredCount, 0);
+
+    // 9c. Friend creates account with user's referral code, but has NOT invested yet -> still blocked!
+    const userRefCode = regData.user.referralCode;
+    const friendRegRes = await fetch(`${userBaseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Uninvested Friend',
+        email: `friend_${Date.now()}@example.com`,
+        phone: '+91 95555 11111',
+        referralCode: userRefCode
+      })
+    });
+    assert.strictEqual(friendRegRes.status, 201);
+    const friendData = await friendRegRes.json();
+
+    const uninvestedFriendWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 120, destination: 'Primary Bank' })
+    });
+    assert.strictEqual(uninvestedFriendWdRes.status, 403);
+    const uninvestedFriendWdData = await uninvestedFriendWdRes.json();
+    assert.strictEqual(uninvestedFriendWdData.code, 'REFERRAL_INVESTMENT_REQUIRED');
+    assert.strictEqual(uninvestedFriendWdData.totalReferredCount, 1);
+    assert.strictEqual(uninvestedFriendWdData.investedReferredCount, 0);
+
+    // 9d. Friend adds ₹500 + Admin approves + friend invests ₹299 -> user unlocks withdrawal (+₹25 signup + ₹29.90 comm = ₹279.15 withdrawable)
+    const fDepData = await (
+      await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${friendData.token}` },
+        body: JSON.stringify({ amount: 500, reference: 'FRNDUTR001' })
+      })
+    ).json();
+    const fDepTxn = fDepData.transactions.find((t) => t.status === 'pending');
+    await fetch(`${adminBaseUrl}/api/admin/requests/${fDepTxn.id}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.strictEqual(
+      (
+        await fetch(`${userBaseUrl}/api/investments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${friendData.token}` },
+          body: JSON.stringify({ machineId: 'agro-solar-x400', amount: 299 })
+        })
+      ).status,
+      201
+    );
+
+    // Now user can withdraw ₹120 and ₹100!
+    const wd1Data = await (
+      await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ amount: 120, destination: 'Primary Bank' })
+      })
+    ).json();
+    assert.strictEqual(wd1Data.user.walletBalance, 860.15); // 925.25 + 25 + 29.90 - 120
+    assert.strictEqual(wd1Data.user.withdrawableBalance, 159.15);
+    const pendingWd1 = wd1Data.transactions.find((t) => t.type === 'withdrawal' && t.status === 'pending');
+
+    const wd2Data = await (
+      await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ amount: 100, destination: 'UPI Test' })
+      })
+    ).json();
+    assert.strictEqual(wd2Data.user.walletBalance, 760.15);
+    assert.strictEqual(wd2Data.user.withdrawableBalance, 59.15);
+    const pendingWd2 = wd2Data.transactions.find((t) => t.status === 'pending' && Math.abs(t.amount) === 100);
+
+    assert.strictEqual(
+      (
+        await fetch(`${adminBaseUrl}/api/admin/requests/${pendingWd1.id}/approve`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` }
+        })
+      ).status,
+      200
+    );
+    assert.strictEqual(
+      (
+        await fetch(`${adminBaseUrl}/api/admin/requests/${pendingWd2.id}/reject`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` }
+        })
+      ).status,
+      200
+    );
+
+    const meAfterWd = await (
+      await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    ).json();
+    assert.strictEqual(meAfterWd.user.walletBalance, 860.15);
+    assert.strictEqual(meAfterWd.user.totalWithdrawn, 120);
+    assert.strictEqual(meAfterWd.user.withdrawableBalance, 159.15);
+
+    // 10. Admin pauses, resumes, and completes investment
+    assert.strictEqual(
+      (
+        await fetch(`${adminBaseUrl}/api/admin/investments/${invId}/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          body: JSON.stringify({ action: 'pause' })
+        })
+      ).status,
+      200
+    );
+    assert.strictEqual(
+      (
+        await fetch(`${adminBaseUrl}/api/admin/investments/${invId}/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          body: JSON.stringify({ action: 'complete' })
+        })
+      ).status,
+      200
+    );
+
+    const meAfterComp = await (
+      await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    ).json();
+    assert.strictEqual(meAfterComp.user.walletBalance, 1159.15);
+
+    // 11. Customer care inquiry + Admin reply on standalone Admin server
+    const supData = await (
+      await fetch(`${userBaseUrl}/api/support/inquiries`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          category: 'Machine Plan Information',
+          subject: 'Question on 10-day cycle',
+          message: 'When will my ₹299 principal return?'
+        })
+      })
+    ).json();
+    assert.ok(supData.inquiry.id.startsWith('NP-SUP-'));
+
+    const admReplyRes = await fetch(`${adminBaseUrl}/api/admin/inquiries/${supData.inquiry.id}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ reply: 'Returned automatically on day 10.' })
+    });
+    assert.strictEqual(admReplyRes.status, 200);
+
+    // 12. Admin suspends and re-activates user account in SQLite database
+    const suspRes = await fetch(`${adminBaseUrl}/api/admin/users/${userId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ accountStatus: 'suspended' })
+    });
+    assert.strictEqual(suspRes.status, 200);
+
+    const suspLoginRes = await fetch(`${userBaseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: testEmail, phone: '+919988776655' })
+    });
+    assert.strictEqual(suspLoginRes.status, 403);
+
+    const reactivateRes = await fetch(`${adminBaseUrl}/api/admin/users/${userId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ accountStatus: 'active' })
+    });
+    assert.strictEqual(reactivateRes.status, 200);
+
+    const activeLoginRes = await fetch(`${userBaseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: testEmail, phone: '+919988776655' })
+    });
+    assert.strictEqual(activeLoginRes.status, 200);
+
+    // 13. Referral & Team system: unique code, signup bonus, 10% team investment commission, and withdrawable income
+    const refLeaderRes = await fetch(`${userBaseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Leader User',
+        email: `leader_${Date.now()}@example.com`,
+        phone: '+91 91111 22222'
+      })
+    });
+    assert.strictEqual(refLeaderRes.status, 201);
+    const leaderData = await refLeaderRes.json();
+    const leaderToken = leaderData.token;
+    const leaderCode = leaderData.user.referralCode;
+    assert.ok(leaderCode && leaderCode.startsWith('NP'));
+    assert.strictEqual(leaderData.user.walletBalance, 0);
+    assert.strictEqual(leaderData.user.withdrawableBalance, 0);
+
+    // Invalid referral code rejected
+    const badRefReg = await fetch(`${userBaseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Bad Ref',
+        email: `badref_${Date.now()}@example.com`,
+        phone: '+91 91111 33333',
+        referralCode: 'INVALIDCODE99'
+      })
+    });
+    assert.strictEqual(badRefReg.status, 400);
+
+    // Helper: register member with leaderCode (gets ₹100 free), add ₹200 + approve, invest ₹299
+    async function registerFundAndInvest(name, phone, utr) {
+      const mRes = await fetch(`${userBaseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: name,
+          email: `${utr}_${Date.now()}@example.com`,
+          phone,
+          referralCode: leaderCode
+        })
+      });
+      assert.strictEqual(mRes.status, 201);
+      const mData = await mRes.json();
+      assert.strictEqual(mData.user.walletBalance, 100);
+
+      const mDepData = await (
+        await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mData.token}` },
+          body: JSON.stringify({ amount: 500, reference: utr })
+        })
+      ).json();
+      const mDepTxn = mDepData.transactions.find((t) => t.status === 'pending');
+      await fetch(`${adminBaseUrl}/api/admin/requests/${mDepTxn.id}/approve`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+
+      const mInvRes = await fetch(`${userBaseUrl}/api/investments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mData.token}` },
+        body: JSON.stringify({ machineId: 'agro-solar-x400', amount: 299 })
+      });
+      assert.strictEqual(mInvRes.status, 201);
+    }
+
+    await registerFundAndInvest('Team Member One', '+91 92222 11111', 'REFUTR00001');
+    await registerFundAndInvest('Team Member Two', '+91 93333 11111', 'REFUTR00002');
+    await registerFundAndInvest('Team Member Three', '+91 94444 11111', 'REFUTR00003');
+
+    const leaderMe = await (
+      await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${leaderToken}` } })
+    ).json();
+    assert.strictEqual(leaderMe.referralSummary.teamCount, 3);
+    assert.strictEqual(leaderMe.referralSummary.totalTeamInvestment, 897);
+    assert.strictEqual(leaderMe.referralSummary.referralEarned, 164.7);
+    assert.strictEqual(leaderMe.user.withdrawableBalance, 164.7);
+
+    // Leader withdraws ₹120 purely from referral extra income!
+    const leaderWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${leaderToken}` },
+      body: JSON.stringify({ amount: 120, destination: 'Leader UPI' })
+    });
+    assert.strictEqual(leaderWdRes.status, 201);
+    const leaderWdData = await leaderWdRes.json();
+    assert.strictEqual(leaderWdData.user.withdrawableBalance, 44.7);
+
+    // Verify SQLite database file exists and starts with SQLite magic header
+    assert.ok(fs.existsSync(SQLITE_PATH));
+    const headerStr = fs.readFileSync(SQLITE_PATH).subarray(0, 15).toString('utf8');
+    assert.strictEqual(headerStr, 'SQLite format 3');
+
+    console.log('ALL SQLITE DUAL-SERVER TESTS PASSED (User Server + Standalone Admin Server + SQLite DB verified).');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await new Promise((resolve) => adminServer.close(resolve));
+    if (hadSqlite && prevSqlite !== null) {
+      fs.writeFileSync(SQLITE_PATH, prevSqlite);
+    } else if (!hadSqlite && fs.existsSync(SQLITE_PATH)) {
+      fs.unlinkSync(SQLITE_PATH);
+    }
+  }
+}
+
+runTests().catch((err) => {
+  console.error('TEST FAILED:', err);
+  process.exit(1);
+});

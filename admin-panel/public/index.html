@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NaturePlant Admin Panel — Approvals, Users &amp; Stored Investments</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- STANDALONE ADMIN LOGIN VIEW -->
+  <div id="admin-auth-view" class="auth-shell">
+    <div class="auth-left">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect width="36" height="36" rx="10" fill="url(#npGradAdmAuth)" />
+            <path d="M10 24L18 10L26 24H21.2L18 18.2L14.8 24H10Z" fill="#041510" />
+            <circle cx="18" cy="24" r="2.2" fill="#041510" />
+            <defs>
+              <linearGradient id="npGradAdmAuth" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FBBF24" />
+                <stop offset="1" stop-color="#059669" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">NaturePlant Admin Server</span>
+          <span class="brand-tag">Dedicated Operations Console</span>
+        </div>
+      </div>
+
+      <div class="auth-hero-copy">
+        <div class="pill-badge">Private Admin-Only Server</div>
+        <h1>Approve add money, process withdrawals, and inspect every user's stored investments.</h1>
+        <p>
+          Standalone administration portal running independently from the investor website. Review pending
+          deposits and payouts, manage all registered users, and control every active machine investment.
+        </p>
+      </div>
+
+      <div class="auth-trust-footer">
+        <span>Standalone Port 4000</span>
+        <span>&bull;</span>
+        <span>Centralized Investment Ledger</span>
+      </div>
+    </div>
+
+    <div class="auth-right">
+      <div class="auth-card">
+        <form id="admin-login-form" class="auth-form" autocomplete="on">
+          <div class="form-header">
+            <h2>Administrator Sign In</h2>
+            <p>Sign in with your administrator email and passcode.</p>
+          </div>
+
+          <div class="field-group">
+            <label for="admin-email">Admin Email</label>
+            <input id="admin-email" type="email" placeholder="admin@natureplant.io" required autocomplete="username" />
+          </div>
+
+          <div class="field-group">
+            <label for="admin-passcode">Admin Passcode</label>
+            <input id="admin-passcode" type="password" placeholder="Enter admin passcode" required autocomplete="current-password" />
+          </div>
+
+          <div id="admin-login-error" class="form-error hidden"></div>
+
+          <button type="submit" class="btn btn-primary btn-full">
+            Sign In to Admin Panel
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE ADMIN DASHBOARD -->
+  <div id="admin-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <rect width="36" height="36" rx="10" fill="url(#npGradAdm)" />
+              <path d="M10 24L18 10L26 24H21.2L18 18.2L14.8 24H10Z" fill="#041510" />
+              <circle cx="18" cy="24" r="2.2" fill="#041510" />
+              <defs>
+                <linearGradient id="npGradAdm" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FBBF24" />
+                  <stop offset="1" stop-color="#059669" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">NaturePlant Admin</span>
+            <span class="brand-tag">Approvals &amp; User Vault</span>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Admin navigation">
+          <button type="button" class="admin-nav-link active" data-admin-nav="approvals">
+            Approvals
+            <span id="admin-pending-badge" class="nav-pill">0</span>
+          </button>
+          <button type="button" class="admin-nav-link" data-admin-nav="users">
+            Users &amp; Stored Investments
+            <span id="admin-users-badge" class="nav-pill nav-pill-soft">0</span>
+          </button>
+          <button type="button" class="admin-nav-link" data-admin-nav="investments">All Investments</button>
+          <button type="button" class="admin-nav-link" data-admin-nav="transactions">All Records</button>
+          <button type="button" class="admin-nav-link" data-admin-nav="plans">Plans</button>
+          <button type="button" class="admin-nav-link" data-admin-nav="payment">Payment QR &amp; UPI</button>
+          <button type="button" class="admin-nav-link" data-admin-nav="inquiries">Customer Care</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" id="admin-refresh-btn" class="btn btn-outline btn-sm">Refresh Data</button>
+          <button type="button" id="admin-logout-btn" class="btn btn-ghost btn-sm">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section class="summary-strip">
+        <div class="stat-card">
+          <span class="stat-label">Pending Add Money Requests</span>
+          <strong id="adm-stat-dep-cnt" class="stat-value text-amber">0</strong>
+          <span id="adm-stat-dep-amt" class="stat-sub">₹0 waiting approval</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Pending Withdrawal Requests</span>
+          <strong id="adm-stat-wd-cnt" class="stat-value text-amber">0</strong>
+          <span id="adm-stat-wd-amt" class="stat-sub">₹0 waiting payout</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Stored Machine Investments</span>
+          <strong id="adm-stat-inv-cnt" class="stat-value text-emerald">0 Active</strong>
+          <span id="adm-stat-inv-amt" class="stat-sub">₹0 running • 0 total stored</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Registered Investors</span>
+          <strong id="adm-stat-users" class="stat-value">0 Users</strong>
+          <span id="adm-stat-flow" class="stat-sub">Deposits ₹0 • Payouts ₹0</span>
+        </div>
+      </section>
+
+      <!-- TAB 1: ADD MONEY & WITHDRAWAL APPROVALS -->
+      <section id="admin-sec-approvals" class="page-section">
+        <div class="admin-split-grid">
+          <div class="ledger-card">
+            <div class="admin-card-head">
+              <div>
+                <h3>Pending Add Money Requests</h3>
+                <p>Verify payment reference and click Approve to credit user's wallet.</p>
+              </div>
+              <button type="button" id="adm-approve-all-dep" class="btn btn-primary btn-sm">
+                Approve All Deposits
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>User Info</th>
+                    <th>Payment Details / Ref</th>
+                    <th>Amount</th>
+                    <th class="text-right">Approval</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-pending-deposits-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="ledger-card">
+            <div class="admin-card-head">
+              <div>
+                <h3>Pending Withdrawal Requests</h3>
+                <p>Approve payout to complete or Reject to refund balance back to user wallet.</p>
+              </div>
+              <button type="button" id="adm-approve-all-wd" class="btn btn-primary btn-sm">
+                Approve All Withdrawals
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>User Info</th>
+                    <th>Bank / UPI Destination</th>
+                    <th>Amount</th>
+                    <th class="text-right">Approval</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-pending-withdrawals-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ALL USERS INFORMATION & STORED INVESTMENTS -->
+      <section id="admin-sec-users" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>All Users &amp; Stored Investments</h2>
+            <p>Full profile, wallet stats, and every stored machine investment per user.</p>
+          </div>
+          <div class="search-wrap">
+            <input
+              id="adm-user-search"
+              type="search"
+              class="admin-search-input"
+              placeholder="Search user by name, email, phone, or ID..."
+            />
+          </div>
+        </div>
+        <div id="adm-users-cards" class="users-vault-list"></div>
+      </section>
+
+      <!-- TAB 3: ALL INVESTMENTS TABLE -->
+      <section id="admin-sec-investments" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>All Stored Machine Investments</h2>
+            <p>Control every active or paused investment contract across all users.</p>
+          </div>
+        </div>
+        <div class="ledger-card">
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Investor</th>
+                  <th>Machine Plan</th>
+                  <th>Invested</th>
+                  <th>Daily / Progress</th>
+                  <th>Status</th>
+                  <th class="text-right">Controls</th>
+                </tr>
+              </thead>
+              <tbody id="adm-investments-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ALL TRANSACTIONS & RECORDS -->
+      <section id="admin-sec-transactions" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>All Platform Records &amp; Transactions</h2>
+            <p>Complete audit log of every add money, withdrawal, investment, yield, and maturity record.</p>
+          </div>
+          <div class="filter-pills">
+            <select id="adm-txn-type-filter" class="admin-select">
+              <option value="all">All Types</option>
+              <option value="deposit">Add Money</option>
+              <option value="withdrawal">Withdrawals</option>
+              <option value="investment">Investments</option>
+              <option value="yield">Daily Yields</option>
+              <option value="maturity">Maturity Returns</option>
+            </select>
+            <select id="adm-txn-status-filter" class="admin-select">
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="completed">Completed</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+        <div class="ledger-card">
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>User</th>
+                  <th>Activity</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th class="text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="adm-transactions-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: MACHINE PLANS -->
+      <section id="admin-sec-plans" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Machine Investment Plans Settings</h2>
+            <p>Adjust minimum/maximum amounts, daily return %, or cycle duration live.</p>
+          </div>
+        </div>
+        <div id="adm-plans-grid" class="plans-grid"></div>
+      </section>
+
+      <!-- TAB 6: PAYMENT QR & UPI SETTINGS -->
+      <section id="admin-sec-payment" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Payment QR Code &amp; UPI Settings</h2>
+            <p>Upload your own QR code image or update your Merchant UPI ID shown in users' Add Money modal.</p>
+          </div>
+        </div>
+        <div class="plans-grid">
+          <div class="plan-card" style="align-items:center; text-align:center;">
+            <span class="stat-sub">Live QR Code Shown to Users</span>
+            <div style="background:#fff; padding:12px; border-radius:14px; width:220px; height:220px; display:grid; place-items:center;">
+              <img id="adm-qr-preview" src="/api/admin/payment-qr" alt="Payment QR Preview" style="width:100%; height:100%; object-fit:contain;" />
+            </div>
+            <strong id="adm-qr-upi-preview" class="text-emerald" style="font-family:var(--font-mono);">natureplant@upi</strong>
+            <button type="button" id="adm-reset-qr-btn" class="btn btn-ghost btn-sm">Use Auto-Generated UPI QR</button>
+          </div>
+
+          <form id="adm-payment-form" class="plan-card">
+            <h3>Update UPI ID &amp; Upload Custom QR</h3>
+            <div class="field-group" style="margin-bottom:0;">
+              <label for="adm-pay-merchant">Merchant / Company Name</label>
+              <input id="adm-pay-merchant" type="text" required />
+            </div>
+            <div class="field-group" style="margin-bottom:0;">
+              <label for="adm-pay-upi">Merchant UPI ID</label>
+              <input id="adm-pay-upi" type="text" placeholder="yourname@okaxis" required />
+            </div>
+            <div class="field-group" style="margin-bottom:0;">
+              <label for="adm-pay-qr-file">Upload Your QR Code Image (Optional PNG/JPG)</label>
+              <input id="adm-pay-qr-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+            </div>
+            <button type="submit" class="btn btn-primary">Save Payment QR Settings</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 7: CUSTOMER CARE INQUIRIES -->
+      <section id="admin-sec-inquiries" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Customer Care Inquiries</h2>
+            <p>View and reply to investor and visitor inquiries.</p>
+          </div>
+        </div>
+        <div id="adm-inquiries-list" class="tickets-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

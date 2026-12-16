@@ -1,0 +1,15 @@
+{
+  "name": "natureplant-capital",
+  "version": "1.0.0",
+  "description": "NaturePlant Capital - Industrial & Clean-Tech Machine Investment Platform",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "admin": "node admin-server.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "sql.js": "^1.17.0"
+  }
+}

@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NaturePlant Capital — Industrial & Clean-Tech Machine Investments</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- AUTHENTICATION VIEW (LOGIN & REGISTER WITHOUT OTP) -->
+  <div id="auth-view" class="auth-shell">
+    <div class="auth-left">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect width="36" height="36" rx="10" fill="url(#npGrad)" />
+            <path d="M10 24L18 10L26 24H21.2L18 18.2L14.8 24H10Z" fill="#041510" />
+            <circle cx="18" cy="24" r="2.2" fill="#041510" />
+            <defs>
+              <linearGradient id="npGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#34D399" />
+                <stop offset="1" stop-color="#059669" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">NaturePlant Capital</span>
+          <span class="brand-tag">Industrial Asset Management</span>
+        </div>
+      </div>
+
+      <div class="auth-hero-copy">
+        <div class="pill-badge">
+          <span class="pulse-dot"></span>
+          Asset-Backed Machine Yield Platform
+        </div>
+        <h1>Own income-generating machines. Earn daily industrial returns.</h1>
+        <p>
+          Co-invest in solar crop dehydrators, hydroponic farms, CNC mills, and renewable wind units
+          leased to verified commercial operators with transparent daily payouts.
+        </p>
+
+        <div class="auth-metrics">
+          <div class="auth-metric-card">
+            <span class="metric-val">₹299+</span>
+            <span class="metric-lbl">Starts From</span>
+          </div>
+          <div class="auth-metric-card">
+            <span class="metric-val">2.5x – 4.5x</span>
+            <span class="metric-lbl">Total Plan Return</span>
+          </div>
+          <div class="auth-metric-card">
+            <span class="metric-val">10 – 20 Days</span>
+            <span class="metric-lbl">Fast Cycle Duration</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-trust-footer">
+        <span>ISO-27001 Secured Ledger</span>
+        <span>•</span>
+        <span>Insured Hardware Contracts</span>
+        <span>•</span>
+        <button type="button" id="open-public-support-btn" class="link-btn">Customer Care &amp; Help</button>
+      </div>
+    </div>
+
+    <div class="auth-right">
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" id="tab-login" class="auth-tab active" data-auth-tab="login">
+            Sign In
+          </button>
+          <button type="button" id="tab-register" class="auth-tab" data-auth-tab="register">
+            Create Account
+          </button>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <form id="login-form" class="auth-form" autocomplete="on">
+          <div class="form-header">
+            <h2>Welcome back, Investor</h2>
+            <p>Enter your registered email and phone number to access your dashboard — no OTP required.</p>
+          </div>
+
+          <div class="no-otp-banner">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
+            </svg>
+            <span>Direct Login Enabled — No OTP verification needed</span>
+          </div>
+
+          <div class="field-group">
+            <label for="login-email">Email Address</label>
+            <input id="login-email" type="email" placeholder="you@example.com" required autocomplete="email" />
+          </div>
+
+          <div class="field-group">
+            <label for="login-phone">Phone Number</label>
+            <input id="login-phone" type="tel" placeholder="+91 98765 43210" required autocomplete="tel" />
+          </div>
+
+          <div id="login-error" class="form-error hidden"></div>
+
+          <button type="submit" class="btn btn-primary btn-full">
+            Sign In to Home Dashboard
+          </button>
+
+          <p class="auth-switch-hint">
+            New to NaturePlant Capital?
+            <button type="button" class="link-btn" data-auth-tab="register">Register an account</button>
+          </p>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="register-form" class="auth-form hidden" autocomplete="on">
+          <div class="form-header">
+            <h2>Open Investor Account</h2>
+            <p>Register with your email and phone number — enter a referral code to get ₹100 free.</p>
+          </div>
+
+          <div class="no-otp-banner">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+            <span>Instant Onboarding — No OTP required</span>
+          </div>
+
+          <div class="field-group">
+            <label for="reg-name">Full Name</label>
+            <input id="reg-name" type="text" placeholder="Priya Sharma" required minlength="2" autocomplete="name" />
+          </div>
+
+          <div class="field-group">
+            <label for="reg-email">Email Address</label>
+            <input id="reg-email" type="email" placeholder="priya@example.com" required autocomplete="email" />
+          </div>
+
+          <div class="field-group">
+            <label for="reg-phone">Phone Number</label>
+            <input id="reg-phone" type="tel" placeholder="+91 98765 00000" required autocomplete="tel" />
+          </div>
+
+          <div class="field-group">
+            <label for="reg-referral-code">Referral Code (Optional — Get ₹100 Free)</label>
+            <input id="reg-referral-code" type="text" placeholder="e.g. NPABC1234" />
+          </div>
+
+          <div id="register-error" class="form-error hidden"></div>
+
+          <button type="submit" class="btn btn-primary btn-full">
+            Register &amp; Go to Home Page
+          </button>
+
+          <p class="auth-switch-hint">
+            Already registered?
+            <button type="button" class="link-btn" data-auth-tab="login">Sign in here</button>
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTHENTICATED HOME & INVESTMENT COMPANY APP -->
+  <div id="app-view" class="app-shell hidden">
+    <div class="payout-ticker-bar" aria-label="Recent investor withdrawals">
+      <div class="ticker-badge">
+        <span class="pulse-dot"></span>
+        <span>LIVE PAYOUTS</span>
+      </div>
+      <div class="ticker-viewport">
+        <div id="payout-ticker-track" class="ticker-track"></div>
+      </div>
+    </div>
+
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand-lockup brand-compact">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <rect width="36" height="36" rx="10" fill="url(#npGrad2)" />
+              <path d="M10 24L18 10L26 24H21.2L18 18.2L14.8 24H10Z" fill="#041510" />
+              <circle cx="18" cy="24" r="2.2" fill="#041510" />
+              <defs>
+                <linearGradient id="npGrad2" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#34D399" />
+                  <stop offset="1" stop-color="#059669" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">NaturePlant Capital</span>
+            <span class="brand-tag">Reg. #NP-IND-2026</span>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button type="button" class="nav-link active" data-nav="home">Home &amp; Plans</button>
+          <button type="button" class="nav-link" data-nav="portfolio">
+            My Machines
+            <span id="nav-active-count" class="nav-pill">0</span>
+          </button>
+          <button type="button" class="nav-link" data-nav="referrals">
+            Referral &amp; Team
+            <span id="nav-team-count" class="nav-pill">0</span>
+          </button>
+          <button type="button" class="nav-link" data-nav="ledger">Transactions</button>
+          <button type="button" class="nav-link" data-nav="support">Customer Care</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div class="wallet-chip">
+            <span class="wallet-label">Wallet</span>
+            <strong id="header-wallet-balance">₹0</strong>
+          </div>
+          <button type="button" id="open-deposit-btn" class="btn btn-primary btn-sm">+ Add Money</button>
+          <button type="button" id="open-withdraw-btn" class="btn btn-outline btn-sm">Withdraw</button>
+          <div class="user-menu">
+            <div class="user-avatar" id="user-avatar">A</div>
+            <div class="user-meta">
+              <span id="user-name-display" class="user-name">Investor</span>
+              <span id="user-contact-display" class="user-contact">email</span>
+            </div>
+            <button type="button" id="logout-btn" class="btn btn-ghost btn-sm" title="Sign Out">
+              Logout
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- PORTFOLIO SUMMARY STRIP -->
+      <section class="summary-strip" aria-label="Account Overview">
+        <div class="stat-card">
+          <span class="stat-label">Wallet Balance</span>
+          <strong id="stat-wallet" class="stat-value">₹0</strong>
+          <span class="stat-sub">Available to invest in machines</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Total Invested Amount</span>
+          <strong id="stat-capital" class="stat-value">₹0</strong>
+          <span class="stat-sub">Running in active machines</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Daily Return Amount</span>
+          <strong id="stat-daily" class="stat-value text-emerald">+₹0 / day</strong>
+          <span class="stat-sub">Earned every day from machines</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Total Return Received</span>
+          <strong id="stat-earned" class="stat-value text-emerald">₹0</strong>
+          <span class="stat-sub" id="stat-claimable-hint">₹0 ready to claim</span>
+        </div>
+      </section>
+
+      <!-- SECTION 1: HOME & MACHINE INVESTMENT PLANS -->
+      <section id="section-home" class="page-section">
+        <!-- Real Investment Company Hero -->
+        <div class="company-hero">
+          <div class="hero-content">
+            <div class="pill-badge">
+              <span class="pulse-dot"></span>
+              Verified Industrial &amp; Clean-Tech Asset Company
+            </div>
+            <h1>Invest in Real Revenue-Generating Machines</h1>
+            <p>
+              NaturePlant Capital acquires, insures, and operates high-demand agricultural, manufacturing,
+              and renewable energy machines across industrial parks. Select a machine plan below to earn
+              consistent daily returns backed by commercial lease contracts and 100% principal return at maturity.
+            </p>
+            <div class="hero-cta-row">
+              <a href="#machine-plans-anchor" class="btn btn-primary">Explore Machine Plans</a>
+              <button type="button" id="hero-my-machines-btn" class="btn btn-outline">
+                View My Active Machines
+              </button>
+            </div>
+          </div>
+
+          <div class="company-credential-panel">
+            <div class="credential-header">
+              <span>Live Fleet Telemetry</span>
+              <span class="status-live">Operational</span>
+            </div>
+            <div class="credential-grid">
+              <div>
+                <span class="cred-label">Total Assets Managed</span>
+                <strong id="company-aum">₹2,82,65,000</strong>
+              </div>
+              <div>
+                <span class="cred-label">Deployed Units</span>
+                <strong id="company-units">148 Machines</strong>
+              </div>
+              <div>
+                <span class="cred-label">Verified Investors</span>
+                <strong id="company-investors">12,480+</strong>
+              </div>
+              <div>
+                <span class="cred-label">Average Fleet Uptime</span>
+                <strong id="company-uptime">99.6% SLA</strong>
+              </div>
+            </div>
+            <div class="credential-footer">
+              Audited monthly by Grant Industrial Assurance &bull; Hardware insured against downtime
+            </div>
+          </div>
+        </div>
+
+        <!-- Machine Plans Filter & Grid -->
+        <div id="machine-plans-anchor" class="section-header">
+          <div>
+            <h2>Simple Machine Investment Plans (in INR)</h2>
+            <p>See exact investment amount, daily return, and total return amount clearly before you invest.</p>
+          </div>
+          <div class="filter-pills" id="category-filters">
+            <button type="button" class="filter-pill active" data-filter="all">All Machines</button>
+            <button type="button" class="filter-pill" data-filter="Agri-Tech">Agri &amp; Hydro</button>
+            <button type="button" class="filter-pill" data-filter="Clean Energy">Energy &amp; Bio</button>
+            <button type="button" class="filter-pill" data-filter="Industrial">Manufacturing &amp; Cold</button>
+          </div>
+        </div>
+
+        <div id="machines-grid" class="machines-grid"></div>
+
+        <!-- How the Investment Company Works -->
+        <div class="how-section">
+          <div class="section-header">
+            <div>
+              <h2>How NaturePlant Generates Real Machine Returns</h2>
+              <p>Every dollar invested is allocated to revenue-producing physical equipment with transparent contract
+                terms.</p>
+            </div>
+          </div>
+          <div class="steps-grid">
+            <div class="step-card">
+              <div class="step-num">01</div>
+              <h3>Select a Machine Plan</h3>
+              <p>
+                Pick from 6 verified industrial machines starting from ₹299 (2.5x return in 10 days),
+                with exact daily return and total return amount shown upfront.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">02</div>
+              <h3>Commercial Lease Deployment</h3>
+              <p>
+                NaturePlant places and operates the machine under multi-year industrial off-take and processing
+                contracts with insured hardware protection.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">03</div>
+              <h3>Daily Return + 100% Invested Back</h3>
+              <p>
+                Earn daily return amounts directly in your wallet every day, plus get 100% of your invested
+                amount back when the plan completes.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: MY MACHINE PORTFOLIO -->
+      <section id="section-portfolio" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>My Machine Portfolio</h2>
+            <p>Monitor your active industrial units, claim daily yields, or simulate operating days to test payouts.</p>
+          </div>
+          <div class="portfolio-toolbar">
+            <button type="button" id="simulate-day-btn" class="btn btn-outline">
+              +1 Operating Day (Test Yield)
+            </button>
+            <button type="button" id="go-to-plans-btn" class="btn btn-primary">
+              + Invest in Another Machine
+            </button>
+          </div>
+        </div>
+
+        <div id="investments-list" class="investments-grid"></div>
+      </section>
+
+      <!-- SECTION 3: TRANSACTIONS LEDGER -->
+      <section id="section-ledger" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Transactions</h2>
+            <p>History of your deposits, withdrawals, and machine investment amounts.</p>
+          </div>
+          <div class="filter-pills" id="ledger-filters">
+            <button type="button" class="filter-pill active" data-ledger-filter="all">All</button>
+            <button type="button" class="filter-pill" data-ledger-filter="deposit">Deposits</button>
+            <button type="button" class="filter-pill" data-ledger-filter="withdrawal">Withdrawals</button>
+            <button type="button" class="filter-pill" data-ledger-filter="investment">Investments</button>
+          </div>
+        </div>
+
+        <div class="ledger-card">
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Activity</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th class="text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: REFERRAL & TEAM -->
+      <section id="section-referrals" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Referral &amp; Team Income</h2>
+            <p>Share your unique code. Earn ₹25 signup bonus + 10% extra profit every time your team invests — added
+              directly to your withdrawable balance.</p>
+          </div>
+        </div>
+
+        <div class="referral-banner-card">
+          <div class="referral-code-box">
+            <span class="badge-soft">Your Unique Referral Code</span>
+            <div class="ref-code-row">
+              <strong id="ref-my-code" class="ref-code-display">NP------</strong>
+              <button type="button" id="copy-ref-code-btn" class="btn btn-primary btn-sm">Copy Code</button>
+            </div>
+            <p class="stat-sub">Friends get ₹100 free when registering with your code.</p>
+          </div>
+
+          <div class="referral-link-box">
+            <span class="badge-soft">Shareable Team Invite Link</span>
+            <div class="ref-link-row">
+              <input id="ref-invite-link" type="text" readonly />
+              <button type="button" id="copy-ref-link-btn" class="btn btn-outline btn-sm">Copy Link</button>
+            </div>
+            <p class="stat-sub">Every ₹1,000 invested by your team gives you ₹100 extra withdrawable profit.</p>
+          </div>
+        </div>
+
+        <div class="summary-strip" style="margin-bottom: 24px;">
+          <div class="stat-card">
+            <span class="stat-label">My Team Members</span>
+            <strong id="ref-stat-team-count" class="stat-value">0</strong>
+            <span class="stat-sub">Registered using your code</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Team Total Investment</span>
+            <strong id="ref-stat-team-invest" class="stat-value">₹0</strong>
+            <span class="stat-sub">Total machine capital by team</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Extra Referral Income</span>
+            <strong id="ref-stat-earned" class="stat-value text-emerald">₹0</strong>
+            <span class="stat-sub">₹25 signup + 10% team investment profit</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Withdrawable Balance</span>
+            <strong id="ref-stat-withdrawable" class="stat-value text-emerald">₹0</strong>
+            <span class="stat-sub">Machine Returns + Referral Income</span>
+          </div>
+        </div>
+
+        <div class="referral-tables-grid">
+          <div class="ledger-card">
+            <div class="admin-card-head">
+              <div>
+                <h3>My Team Members &amp; Investments</h3>
+                <p>See who joined with your code, how much they invested, and your profit from each member.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Joined</th>
+                    <th>Team Invested</th>
+                    <th class="text-right">Your Profit</th>
+                  </tr>
+                </thead>
+                <tbody id="ref-team-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="ledger-card">
+            <div class="admin-card-head">
+              <div>
+                <h3>Extra Referral Income History</h3>
+                <p>All bonuses and 10% commissions added to your withdrawable balance.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Reward Details</th>
+                    <th class="text-right">Extra Income</th>
+                  </tr>
+                </thead>
+                <tbody id="ref-rewards-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: CUSTOMER CARE & HELP GUIDE -->
+      <section id="section-support" class="page-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Customer Care &amp; Help Guide</h2>
+            <p>Contact our team directly on Telegram and read simple guides for Investment, Referral, Add Money, and
+              Withdrawal.</p>
+          </div>
+        </div>
+
+        <!-- TELEGRAM CONTACT BANNER -->
+        <div class="telegram-care-card">
+          <div class="telegram-care-left">
+            <div class="telegram-icon-circle" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                <path
+                  d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z" />
+              </svg>
+            </div>
+            <div>
+              <span class="badge-soft">Official Telegram Customer Care</span>
+              <h3>Need Help? Message Us on Telegram</h3>
+              <p>Fast support for deposits, UTR checks, withdrawals, machine plans, and referral queries on
+                <strong>@NaturePlantSupport</strong>.</p>
+            </div>
+          </div>
+          <div class="telegram-care-actions">
+            <a href="https://web.telegram.org/a/#-5398402514" target="_blank" rel="noopener noreferrer"
+              class="btn btn-primary">
+              Chat on Telegram (@NaturePlantSupport)
+            </a>
+          </div>
+        </div>
+
+        <!-- 4 SIMPLE INFO GUIDES -->
+        <div class="care-guides-grid">
+          <article class="care-guide-card">
+            <span class="badge-soft">1. Investment Guide</span>
+            <h3>How Machine Investment Works</h3>
+            <ul>
+              <li>Choose a machine plan starting from <strong>₹299</strong> (e.g. ₹299 earns <strong>₹44.85/day</strong>
+                for 10 days = <strong>₹747.50 / 2.5x</strong> total return).</li>
+              <li>Higher plans scale up to <strong>₹9,999</strong> (4.5x return in 20 days).</li>
+              <li>Claim daily earnings in <strong>My Machines</strong> and get 100% of your invested amount back when
+                the plan completes.</li>
+            </ul>
+          </article>
+
+          <article class="care-guide-card">
+            <span class="badge-soft">2. Referral &amp; Team</span>
+            <h3>How Referral Income Works</h3>
+            <ul>
+              <li>Every user gets a unique <strong>Referral Code</strong> and invite link in the <strong>Referral &amp;
+                  Team</strong> tab.</li>
+              <li>Friends get <strong>₹100 free</strong> when they sign up with your referral code (₹0 without
+                referral).</li>
+              <li>You earn <strong>₹25 signup bonus + 10% extra profit</strong> whenever your team invests — added
+                directly to your withdrawable balance.</li>
+            </ul>
+          </article>
+
+          <article class="care-guide-card">
+            <span class="badge-soft">3. Add Money Guide</span>
+            <h3>How to Add Money (₹500 – ₹1,00,000)</h3>
+            <ul>
+              <li>Click <strong>+ Add Money</strong> in the top bar and enter an amount between <strong>₹500</strong>
+                and <strong>₹1,00,000</strong>, then click <strong>Next</strong>.</li>
+              <li>Scan the <strong>Payment QR code</strong> to pay.</li>
+              <li>Enter your <strong>8–22 digit UTR number</strong> and submit. Admin verifies the UTR and credits your
+                wallet.</li>
+            </ul>
+          </article>
+
+          <article class="care-guide-card">
+            <span class="badge-soft">4. Withdrawal Rules</span>
+            <h3>How Withdrawals Work</h3>
+            <ul>
+              <li>You can withdraw <strong>only earned machine returns and referral extra income</strong> (added deposit
+                funds must be invested first).</li>
+              <li>Withdrawal limit is <strong>Minimum ₹100</strong> and <strong>Maximum ₹300</strong> per request, and
+                at least <strong>1 referred friend must have invested</strong> in a machine.</li>
+              <li>All withdrawal requests are reviewed and approved by Admin in your Bank Account or UPI ID.</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="support-layout">
+          <div class="support-card">
+            <h3>Send an Inquiry Message</h3>
+            <p class="support-card-sub">Prefer to ask here? Submit your question below or message
+              <strong>@NaturePlantSupport</strong> on Telegram.</p>
+
+            <form id="support-form">
+              <div class="field-group">
+                <label for="support-category">Inquiry Topic</label>
+                <select id="support-category">
+                  <option value="Machine Plan Information">Machine Plan Information</option>
+                  <option value="Deposit / Add Money Help">Deposit / Add Money Help</option>
+                  <option value="Withdrawal / Payout Status">Withdrawal / Payout Status</option>
+                  <option value="Daily Return / Yield Query">Daily Return / Yield Query</option>
+                  <option value="Account & Login Help">Account &amp; Login Help</option>
+                  <option value="Other Inquiry">Other Inquiry</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="support-subject">Subject</label>
+                <input id="support-subject" type="text" placeholder="e.g. Question about ₹299 starter plan" required
+                  minlength="3" />
+              </div>
+              <div class="field-group">
+                <label for="support-message">Your Message / Inquiry</label>
+                <textarea id="support-message" rows="3" placeholder="Write your question or issue here..." required
+                  minlength="5"></textarea>
+              </div>
+              <div class="field-group">
+                <label for="support-preference">Preferred Contact Method</label>
+                <select id="support-preference">
+                  <option value="Telegram (@NaturePlantSupport)">Telegram</option>
+                  <option value="Email & Phone">Email &amp; Phone</option>
+                </select>
+              </div>
+              <div id="support-error" class="form-error hidden"></div>
+              <button type="submit" class="btn btn-primary btn-full">Send Inquiry</button>
+            </form>
+          </div>
+
+          <div class="support-right-col">
+            <div class="support-card">
+              <h3>My Support Inquiries</h3>
+              <div id="support-tickets-list" class="tickets-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <button type="button" id="floating-care-btn" class="floating-care-btn" title="Customer Care &amp; Help">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <span>Customer Care</span>
+    </button>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>NaturePlant Capital Ltd.</strong> &mdash; Industrial &amp; Clean-Tech Machine Asset Platform
+        </div>
+        <div class="footer-links">
+          <a href="https://t.me/NaturePlantSupport" target="_blank" rel="noopener noreferrer" class="link-btn">
+            Telegram: @NaturePlantSupport
+          </a>
+          <span>&bull;</span>
+          <button type="button" class="link-btn" id="footer-care-link">Customer Care &amp; Guide</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- INVEST MODAL -->
+  <div id="invest-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="invest-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span id="invest-modal-cat" class="badge-soft">Category</span>
+          <h3 id="invest-modal-title">Invest in Machine</h3>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="invest-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="invest-form">
+        <input type="hidden" id="invest-machine-id" />
+        <div class="modal-machine-preview">
+          <img id="invest-modal-img" src="" alt="Selected plant unit" />
+        </div>
+        <div class="modal-wallet-row">
+          <span>Available Wallet Balance</span>
+          <strong id="invest-modal-wallet">₹0</strong>
+        </div>
+
+        <div class="field-group">
+          <label for="invest-amount">Investment Amount (INR ₹)</label>
+          <input id="invest-amount" type="number" step="1" required />
+          <div class="preset-row" id="invest-presets"></div>
+          <small id="invest-range-hint" class="field-hint"></small>
+        </div>
+
+        <div class="roi-breakdown">
+          <div class="roi-row">
+            <span>Investment Amount</span>
+            <strong id="calc-invest-amount">₹0</strong>
+          </div>
+          <div class="roi-row">
+            <span>Daily Return (<span id="calc-daily-rate">0%</span>)</span>
+            <strong id="calc-daily-earn" class="text-emerald">₹0 / day</strong>
+          </div>
+          <div class="roi-row">
+            <span>Plan Duration</span>
+            <strong id="calc-duration">0 days</strong>
+          </div>
+          <div class="roi-row">
+            <span>Net Profit Amount</span>
+            <strong id="calc-net-profit" class="text-emerald">+₹0</strong>
+          </div>
+          <div class="roi-row roi-total">
+            <span>Total Return Amount (Invest + Profit)</span>
+            <strong id="calc-total-payout" class="text-emerald">₹0</strong>
+          </div>
+        </div>
+
+        <div id="invest-error" class="form-error hidden"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close-modal="invest-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Machine Investment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DEPOSIT MODAL -->
+  <div id="deposit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="deposit-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge-soft">Instant Funding</span>
+          <h3 id="deposit-modal-title">Add Funds to Wallet</h3>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="deposit-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="deposit-form">
+        <!-- STEP 1: ENTER AMOUNT -->
+        <div id="deposit-step-1">
+          <div class="field-group">
+            <label for="deposit-amount">Step 1: Enter Amount to Add (INR ₹500 – ₹1,00,000)</label>
+            <input id="deposit-amount" type="number" min="500" max="100000" step="1" value="500" required />
+            <div class="preset-row">
+              <button type="button" class="preset-chip" data-deposit-preset="500">₹500</button>
+              <button type="button" class="preset-chip" data-deposit-preset="1299">₹1,299</button>
+              <button type="button" class="preset-chip" data-deposit-preset="2499">₹2,499</button>
+              <button type="button" class="preset-chip" data-deposit-preset="4999">₹4,999</button>
+            </div>
+            <small class="field-hint">Minimum ₹500 &bull; Maximum ₹1,00,000 &bull; Click Next to pay via QR
+              code.</small>
+          </div>
+          <div id="deposit-step1-error" class="form-error hidden"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" data-close-modal="deposit-modal">Cancel</button>
+            <button type="button" id="deposit-next-btn" class="btn btn-primary">Next &rarr;</button>
+          </div>
+        </div>
+
+        <!-- STEP 2: SCAN QR CODE & ENTER UTR -->
+        <div id="deposit-step-2" class="hidden">
+          <div class="modal-wallet-row">
+            <span>Amount to Pay</span>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <strong id="deposit-step2-amount">₹500</strong>
+              <button type="button" id="deposit-change-amount-btn" class="link-btn"
+                style="font-size:0.78rem;">Change</button>
+            </div>
+          </div>
+
+          <div class="qr-pay-box">
+            <div class="qr-img-wrap">
+              <img id="deposit-qr-img" src="/images/payment-qr.jpeg" alt="UPI Payment QR Code" />
+            </div>
+            <div class="qr-pay-details">
+              <span class="badge-soft">Scan &amp; Pay via QR Code</span>
+              <strong id="deposit-merchant-name">NaturePlant Capital</strong>
+              <p class="qr-pay-note">
+                Scan this QR code to pay <strong id="deposit-pay-preview" class="text-emerald">₹500</strong>,
+                then enter your UTR number below.
+              </p>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="deposit-reference">Step 2: UTR / Transaction Reference Number (Required)</label>
+            <input id="deposit-reference" type="text" placeholder="Enter 12-digit UTR number (e.g. 435109283746)"
+              minlength="8" maxlength="22" required />
+            <small class="field-hint">Copy the 8–22 digit UTR / Reference ID from your payment receipt.</small>
+          </div>
+          <div id="deposit-error" class="form-error hidden"></div>
+          <div class="modal-actions">
+            <button type="button" id="deposit-back-btn" class="btn btn-outline">&larr; Back</button>
+            <button type="submit" class="btn btn-primary">Submit Add Money Request</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- WITHDRAW MODAL -->
+  <div id="withdraw-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="withdraw-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge-soft">Payout Desk</span>
+          <h3 id="withdraw-modal-title">Withdraw Returns</h3>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="withdraw-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="withdraw-form">
+        <div class="no-otp-banner">
+          <span>Only earned machine returns can be withdrawn (Min ₹100 – Max ₹300). Added funds can only be
+            invested.</span>
+        </div>
+        <div class="modal-wallet-row">
+          <span>Withdrawable Return Balance</span>
+          <strong id="withdraw-modal-wallet">₹0</strong>
+        </div>
+        <div class="modal-wallet-row">
+          <span>Total Wallet Balance (For Investing)</span>
+          <strong id="withdraw-modal-total-wallet" style="color: var(--text);">₹0</strong>
+        </div>
+        <div class="field-group">
+          <label for="withdraw-amount">Withdrawal Amount (INR ₹100 – ₹300)</label>
+          <input id="withdraw-amount" type="number" min="100" max="300" step="1" placeholder="100 to 300" required />
+          <div class="preset-row">
+            <button type="button" class="preset-chip" data-withdraw-preset="100">₹100</button>
+            <button type="button" class="preset-chip" data-withdraw-preset="200">₹200</button>
+            <button type="button" class="preset-chip" data-withdraw-preset="300">₹300</button>
+          </div>
+          <small id="withdraw-eligibility-hint" class="field-hint"></small>
+        </div>
+        <div class="field-group">
+          <label for="withdraw-destination">Bank Account / UPI ID</label>
+          <input id="withdraw-destination" type="text" value="Primary Bank Account (HDFC **** 4821)" required />
+        </div>
+        <div id="withdraw-error" class="form-error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close-modal="withdraw-modal">Cancel</button>
+          <button type="submit" id="withdraw-submit-btn" class="btn btn-primary">Request Payout</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- REFERRAL INVESTMENT REQUIRED POPUP (SHOWN ONLY WHEN USER HAS WITHDRAWABLE AMOUNT) -->
+  <div id="referral-required-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="ref-req-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge-soft" style="color: var(--amber);">Withdrawal Condition</span>
+          <h3 id="ref-req-title">1 Referred Friend Investment Required</h3>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="referral-required-modal"
+          aria-label="Close">&times;</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="form-error" id="ref-req-message" style="margin-bottom:0;">
+          At least 1 referred friend must join and invest in a machine plan before you can withdraw.
+        </div>
+        <div class="modal-wallet-row" style="margin-bottom:0;">
+          <span>Your Referral Code</span>
+          <strong id="ref-req-code">NP------</strong>
+        </div>
+        <p class="stat-sub">
+          Remember: Once your friend registers with your code and invests in any machine (e.g. ₹299 plan),
+          you also earn ₹25 + 10% extra withdrawable profit and unlock withdrawals immediately!
+        </p>
+        <div class="modal-actions">
+          <button type="button" id="ref-req-copy-btn" class="btn btn-outline">Copy Invite Link</button>
+          <button type="button" id="ref-req-goto-btn" class="btn btn-primary">Go to Referral &amp; Team</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PUBLIC CUSTOMER CARE MODAL (FOR VISITORS BEFORE LOGIN) -->
+  <div id="public-support-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="public-support-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge-soft">Customer Care • 24/7 Desk</span>
+          <h3 id="public-support-title">Ask a Question or Inquiry</h3>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="public-support-modal"
+          aria-label="Close">&times;</button>
+      </div>
+      <form id="public-support-form">
+        <div class="modal-wallet-row">
+          <span>Telegram Support</span>
+          <a href="https://t.me/NaturePlantSupport" target="_blank" rel="noopener noreferrer" class="link-btn">
+            @NaturePlantSupport
+          </a>
+        </div>
+        <div class="field-group">
+          <label for="pub-sup-name">Your Name</label>
+          <input id="pub-sup-name" type="text" placeholder="Riya Sharma" required minlength="2" />
+        </div>
+        <div class="field-group">
+          <label for="pub-sup-email">Email Address</label>
+          <input id="pub-sup-email" type="email" placeholder="riya@example.com" required />
+        </div>
+        <div class="field-group">
+          <label for="pub-sup-phone">Phone Number (Optional)</label>
+          <input id="pub-sup-phone" type="tel" placeholder="+91 98765 43210" />
+        </div>
+        <div class="field-group">
+          <label for="pub-sup-category">Topic</label>
+          <select id="pub-sup-category">
+            <option value="Machine Plan Information">Machine Plan Information</option>
+            <option value="Account & Login Help">Account &amp; Login Help</option>
+            <option value="Deposit / Add Money Help">Deposit / Add Money Help</option>
+            <option value="Withdrawal / Payout Status">Withdrawal / Payout Status</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="pub-sup-subject">Subject</label>
+          <input id="pub-sup-subject" type="text" placeholder="Question about plans or login" required minlength="3" />
+        </div>
+        <div class="field-group">
+          <label for="pub-sup-message">Inquiry Message</label>
+          <textarea id="pub-sup-message" rows="3" placeholder="How can our team help you?" required
+            minlength="5"></textarea>
+        </div>
+        <div id="public-support-error" class="form-error hidden"></div>
+        <div id="public-support-reply" class="no-otp-banner hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close-modal="public-support-modal">Close</button>
+          <button type="submit" class="btn btn-primary">Submit Inquiry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+
+</html>
