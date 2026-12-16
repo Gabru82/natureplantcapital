@@ -346,7 +346,7 @@
     $('stat-claimable-hint').textContent =
       u.pendingClaimable > 0
         ? `Withdrawable: ${fmtMoney(u.withdrawableBalance)} • ${fmtMoney(u.pendingClaimable)} ready to claim`
-        : `Withdrawable Returns: ${fmtMoney(u.withdrawableBalance)} (Min ₹100 – Max ₹300)`;
+        : `Withdrawable Returns: ${fmtMoney(u.withdrawableBalance)} (Min ₹100)`;
 
     const activeCount = state.investments.filter((i) => i.status === 'active').length;
     $('nav-active-count').textContent = String(activeCount);
@@ -990,20 +990,27 @@
     }
   });
 
-  // Withdraw Modal logic (Return balance only, Min ₹100 – Max ₹300)
+  // Withdraw Modal logic (Return balance only, Min ₹100 – Max available withdrawable balance)
   $('open-withdraw-btn').addEventListener('click', () => {
     $('withdraw-error').classList.add('hidden');
     const withdrawable = Number(state.user.withdrawableBalance || 0);
     $('withdraw-modal-wallet').textContent = fmtMoney(withdrawable);
     $('withdraw-modal-total-wallet').textContent = fmtMoney(state.user.walletBalance);
 
+    const amountInput = $('withdraw-amount');
+    if (withdrawable >= 100) {
+      amountInput.max = String(withdrawable);
+    } else {
+      amountInput.removeAttribute('max');
+    }
+
     const hintEl = $('withdraw-eligibility-hint');
     if (withdrawable < 100) {
       hintEl.textContent =
-        'You need at least ₹100 in earned machine returns to withdraw. Invest in a machine and collect returns first.';
+        'You need at least ₹100 in earned returns to withdraw. Invest in a machine and collect returns first.';
       hintEl.style.color = 'var(--amber)';
     } else {
-      hintEl.textContent = `Eligible to withdraw ₹100 to ${fmtMoney(Math.min(300, withdrawable))}.`;
+      hintEl.textContent = `Eligible to withdraw ₹100 up to ${fmtMoney(withdrawable)} (your full available withdrawable balance).`;
       hintEl.style.color = 'var(--text-soft)';
     }
     openModal('withdraw-modal');
@@ -1013,6 +1020,11 @@
     chip.addEventListener('click', () => {
       $('withdraw-amount').value = chip.getAttribute('data-withdraw-preset');
     });
+  });
+
+  $('withdraw-max-btn').addEventListener('click', () => {
+    const withdrawable = Math.round(Number(state.user.withdrawableBalance || 0) * 100) / 100;
+    $('withdraw-amount').value = withdrawable > 0 ? String(withdrawable) : '';
   });
 
   function openReferralRequiredPopup(customMessage) {
@@ -1056,8 +1068,8 @@
     const withdrawable = Number(state.user.withdrawableBalance || 0);
 
     // 1. Check amount & withdrawable balance FIRST (do not show referral popup if user lacks required amount)
-    if (!Number.isFinite(amount) || amount < 100 || amount > 300) {
-      errBox.textContent = 'Withdrawal amount must be between ₹100 (minimum) and ₹300 (maximum).';
+    if (!Number.isFinite(amount) || amount < 100) {
+      errBox.textContent = 'Minimum withdrawal amount is ₹100.';
       errBox.classList.remove('hidden');
       return;
     }

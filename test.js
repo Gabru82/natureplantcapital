@@ -309,7 +309,7 @@ async function runTests() {
     assert.strictEqual(claimMoreData.user.walletBalance, 893);
     assert.strictEqual(claimMoreData.user.withdrawableBalance, 192);
 
-    // 9. Enforce ₹100 min, ₹300 max, and return-balance-only withdrawal rules
+    // 9. Enforce ₹100 min and full available return-balance-only max withdrawal rules (no ₹300 cap)
     assert.strictEqual(
       (
         await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
@@ -320,17 +320,7 @@ async function runTests() {
       ).status,
       400
     );
-    assert.strictEqual(
-      (
-        await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ amount: 350, destination: 'Primary Bank' })
-        })
-      ).status,
-      400
-    );
-    // Cannot withdraw ₹250 when return balance is ₹224.25 (even though total wallet is ₹925.25)
+    // Cannot withdraw ₹250 when return balance is ₹192 (even though total wallet is ₹893)
     assert.strictEqual(
       (
         await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
@@ -483,6 +473,38 @@ async function runTests() {
       await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
     ).json();
     assert.strictEqual(meAfterComp.user.walletBalance, 1122);
+
+    // 10b. Verify user can withdraw MORE than ₹300 — up to their full available withdrawableBalance
+    const inv2Res = await fetch(`${userBaseUrl}/api/investments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ machineId: 'hydrogrow-v8', amount: 599 })
+    });
+    assert.strictEqual(inv2Res.status, 201);
+    const inv2Data = await inv2Res.json();
+    for (let d = 0; d < 5; d++) {
+      await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    }
+    const claim2Res = await fetch(`${userBaseUrl}/api/investments/${inv2Data.investment.id}/claim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.strictEqual(claim2Res.status, 200);
+    const claim2Data = await claim2Res.json();
+    // 122 + (5 * 71.75 = 358.75) = 480.75 withdrawable
+    assert.strictEqual(claim2Data.user.withdrawableBalance, 480.75);
+
+    const fullMaxWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 480.75, destination: 'Full Max UPI' })
+    });
+    assert.strictEqual(fullMaxWdRes.status, 201);
+    const fullMaxWdData = await fullMaxWdRes.json();
+    assert.strictEqual(fullMaxWdData.user.withdrawableBalance, 0);
 
     // 11. Customer care inquiry + Admin reply on standalone Admin server
     const supData = await (

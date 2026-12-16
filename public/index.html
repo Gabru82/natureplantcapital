@@ -609,8 +609,9 @@
             <ul>
               <li>You can withdraw <strong>only earned machine returns and referral extra income</strong> (added deposit
                 funds must be invested first).</li>
-              <li>Withdrawal limit is <strong>Minimum ₹100</strong> and <strong>Maximum ₹300</strong> per request, and
-                at least <strong>1 referred friend must have invested</strong> in a machine.</li>
+              <li>Withdrawal limit is <strong>Minimum ₹100</strong> and <strong>Maximum up to your full available
+                  withdrawable balance</strong>, and at least <strong>1 referred friend must have invested</strong> in a
+                machine.</li>
               <li>All withdrawal requests are reviewed and approved by Admin in your Bank Account or UPI ID.</li>
             </ul>
           </article>
@@ -838,8 +839,8 @@
       </div>
       <form id="withdraw-form">
         <div class="no-otp-banner">
-          <span>Only earned machine returns can be withdrawn (Min ₹100 – Max ₹300). Added funds can only be
-            invested.</span>
+          <span>Only earned machine returns &amp; referral income can be withdrawn (Min ₹100 – Max up to your
+            available withdrawable balance). Added funds can only be invested.</span>
         </div>
         <div class="modal-wallet-row">
           <span>Withdrawable Return Balance</span>
@@ -850,12 +851,13 @@
           <strong id="withdraw-modal-total-wallet" style="color: var(--text);">₹0</strong>
         </div>
         <div class="field-group">
-          <label for="withdraw-amount">Withdrawal Amount (INR ₹100 – ₹300)</label>
-          <input id="withdraw-amount" type="number" min="100" max="300" step="1" placeholder="100 to 300" required />
+          <label for="withdraw-amount">Withdrawal Amount (Min ₹100 – Up to Available Balance)</label>
+          <input id="withdraw-amount" type="number" min="100" step="0.01" placeholder="Min ₹100" required />
           <div class="preset-row">
             <button type="button" class="preset-chip" data-withdraw-preset="100">₹100</button>
-            <button type="button" class="preset-chip" data-withdraw-preset="200">₹200</button>
             <button type="button" class="preset-chip" data-withdraw-preset="300">₹300</button>
+            <button type="button" class="preset-chip" data-withdraw-preset="500">₹500</button>
+            <button type="button" class="preset-chip" id="withdraw-max-btn">Max Available</button>
           </div>
           <small id="withdraw-eligibility-hint" class="field-hint"></small>
         </div>

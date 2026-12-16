@@ -412,9 +412,9 @@ async function handleApi(req, res, pathname) {
 
     const amount = store.roundMoney(body.amount);
     const destination = String(body.destination || 'Linked Bank Account').trim();
-    if (!Number.isFinite(amount) || amount < 100 || amount > 300) {
+    if (!Number.isFinite(amount) || amount < 100) {
       return store.sendJson(res, 400, {
-        error: 'Withdrawal amount must be between ₹100 (minimum) and ₹300 (maximum).'
+        error: 'Minimum withdrawal amount is ₹100.'
       });
     }
 
