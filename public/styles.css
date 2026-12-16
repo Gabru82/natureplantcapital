@@ -30,6 +30,8 @@
 html,
 body {
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   background: radial-gradient(circle at top left, #0e241d 0%, var(--bg) 52%);
   color: var(--text);
   font-family: var(--font-sans);
@@ -534,6 +536,13 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.main-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-link {
@@ -548,6 +557,8 @@ body {
   font-family: inherit;
   font-size: 0.88rem;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -1934,7 +1945,32 @@ body {
   }
 }
 
+.stat-card,
+.machine-card,
+.inv-card,
+.ledger-card,
+.support-card,
+.referral-code-box,
+.referral-link-box,
+.telegram-care-left,
+.hero-content,
+.company-credential-panel {
+  min-width: 0;
+}
+
 /* RESPONSIVE */
+@media (max-width: 1180px) {
+  .topbar-inner {
+    gap: 12px;
+  }
+  .main-nav {
+    order: 3;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+}
+
 @media (max-width: 1024px) {
   .support-channels-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1956,6 +1992,7 @@ body {
   }
   .company-hero {
     grid-template-columns: 1fr;
+    padding: 24px;
   }
   .machines-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1965,15 +2002,264 @@ body {
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 768px) {
+  .container {
+    padding: 0 14px;
+  }
+  .payout-ticker-bar {
+    height: 34px;
+  }
+  .ticker-badge {
+    padding: 0 10px;
+    font-size: 0.66rem;
+  }
+  .ticker-item {
+    padding: 0 14px;
+    font-size: 0.74rem;
+  }
+  .topbar {
+    position: relative;
+    top: 0;
+  }
+  .topbar-inner {
+    min-height: auto;
+    gap: 10px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .brand-tag {
+    display: none;
+  }
+  .topbar-actions {
+    width: 100%;
+    gap: 8px;
+  }
+  .wallet-chip {
+    padding: 6px 10px;
+    flex-shrink: 0;
+  }
+  #open-deposit-btn,
+  #open-withdraw-btn {
+    flex: 1 1 auto;
+    min-width: 96px;
+  }
+  .user-menu {
+    margin-left: auto;
+    padding-left: 0;
+    border-left: none;
+    gap: 8px;
+  }
+  .user-meta {
+    display: none;
+  }
+  .main-nav {
+    padding: 8px 0 2px;
+    gap: 6px;
+  }
+  .nav-link {
+    padding: 7px 11px;
+    font-size: 0.82rem;
+  }
+  .main-content {
+    padding-top: 18px;
+    padding-bottom: 44px;
+  }
+  .summary-strip {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    padding: 14px;
+  }
+  .stat-value {
+    font-size: 1.16rem;
+  }
+  .company-hero {
+    padding: 18px 16px;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .hero-content h1 {
+    font-size: 1.48rem;
+  }
+  .hero-content p {
+    font-size: 0.88rem;
+  }
+  .hero-cta-row {
+    flex-direction: column;
+  }
+  .hero-cta-row .btn {
+    width: 100%;
+  }
+  .company-credential-panel {
+    padding: 16px;
+  }
+  .credential-grid {
+    gap: 12px;
+  }
+  .section-header {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .section-header h2 {
+    font-size: 1.2rem;
+  }
+  .filter-pills {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
   .auth-metrics,
-  .summary-strip,
   .machines-grid,
   .steps-grid,
   .support-channels-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
   }
-  .user-meta {
-    display: none;
+  .machine-card,
+  .inv-card,
+  .support-card,
+  .referral-banner-card {
+    padding: 16px;
+  }
+  .inv-metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .portfolio-toolbar {
+    width: 100%;
+    flex-direction: column;
+  }
+  .portfolio-toolbar .btn {
+    width: 100%;
+  }
+  .ref-code-display {
+    font-size: 1.15rem;
+    padding: 7px 12px;
+    word-break: break-all;
+  }
+  .ref-link-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ref-link-row input {
+    min-width: 0;
+    width: 100%;
+  }
+  .ref-link-row .btn {
+    width: 100%;
+  }
+  .telegram-care-card {
+    padding: 16px;
+    gap: 14px;
+  }
+  .telegram-care-left {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .telegram-care-actions,
+  .telegram-care-actions .btn {
+    width: 100%;
+  }
+  .ledger-table th,
+  .ledger-table td {
+    padding: 10px 12px;
+    font-size: 0.8rem;
+  }
+  .modal-backdrop {
+    padding: 12px;
+  }
+  .modal-card {
+    padding: 18px 16px;
+    max-height: 92dvh;
+    border-radius: 16px;
+  }
+  .modal-header h3 {
+    font-size: 1.1rem;
+  }
+  .modal-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+  .modal-actions .btn {
+    width: 100%;
+  }
+  .roi-row {
+    gap: 10px;
+    font-size: 0.82rem;
+  }
+  .toast-container {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+  }
+  .toast {
+    max-width: 100%;
+  }
+  .floating-care-btn {
+    right: 14px;
+    bottom: 14px;
+    padding: 10px 14px;
+    font-size: 0.8rem;
+  }
+  .site-footer {
+    padding-bottom: 76px;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth-left {
+    padding: 24px 16px;
+    gap: 20px;
+  }
+  .auth-right {
+    padding: 20px 14px;
+  }
+  .auth-card {
+    padding: 20px 16px;
+  }
+  .plan-return-banner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .plan-return-banner .banner-col strong {
+    font-size: 0.94rem;
+  }
+  .credential-grid strong {
+    font-size: 0.94rem;
+  }
+  .machine-footer,
+  .inv-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .machine-footer .btn,
+  .inv-footer .btn {
+    width: 100%;
+  }
+  .modal-wallet-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  .summary-strip,
+  .credential-grid,
+  .inv-metrics,
+  .machine-yield-box {
+    grid-template-columns: 1fr;
   }
 }
