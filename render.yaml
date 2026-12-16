@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: natureplant-capital
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run render
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_PATH
+        value: /np-admin
+      - key: ADMIN_EMAIL
+        value: admin@natureplant.io
+      - key: ADMIN_PASSCODE
+        sync: false

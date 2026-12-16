@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { server } = require('./server');
 const { adminServer } = require('./admin-server');
+const { renderServer, getAdminPath } = require('./render-server');
 const db = require('./lib/db');
 
 const SQLITE_PATH = db.SQLITE_PATH;
@@ -18,9 +19,11 @@ async function runTests() {
 
   await new Promise((resolve) => server.listen(0, resolve));
   await new Promise((resolve) => adminServer.listen(0, resolve));
+  await new Promise((resolve) => renderServer.listen(0, resolve));
 
   const userBaseUrl = `http://127.0.0.1:${server.address().port}`;
   const adminBaseUrl = `http://127.0.0.1:${adminServer.address().port}`;
+  const renderBaseUrl = `http://127.0.0.1:${renderServer.address().port}`;
 
   try {
     // 1. User Website serves cleanly and has NO admin UI or admin API routes
@@ -617,10 +620,32 @@ async function runTests() {
     const headerStr = fs.readFileSync(SQLITE_PATH).subarray(0, 15).toString('utf8');
     assert.strictEqual(headerStr, 'SQLite format 3');
 
-    console.log('ALL SQLITE DUAL-SERVER TESTS PASSED (User Server + Standalone Admin Server + SQLite DB verified).');
+    // Verify Render combined single-service server keeps root admin blocked & mounts ADMIN_PATH cleanly
+    const adminPath = getAdminPath();
+    const renderUserRes = await fetch(`${renderBaseUrl}/`);
+    assert.strictEqual(renderUserRes.status, 200);
+    const renderRootAdminApi = await fetch(`${renderBaseUrl}/api/admin/login`, { method: 'POST' });
+    assert.strictEqual(renderRootAdminApi.status, 404);
+    const renderAdminRedirect = await fetch(`${renderBaseUrl}${adminPath}`, { redirect: 'manual' });
+    assert.strictEqual(renderAdminRedirect.status, 302);
+    const renderAdminHtmlRes = await fetch(`${renderBaseUrl}${adminPath}/`);
+    assert.strictEqual(renderAdminHtmlRes.status, 200);
+    const renderAdminHtml = await renderAdminHtmlRes.text();
+    assert.ok(renderAdminHtml.includes('NaturePlant Admin Server'));
+    assert.strictEqual((await fetch(`${renderBaseUrl}${adminPath}/styles.css`)).status, 200);
+    assert.strictEqual((await fetch(`${renderBaseUrl}${adminPath}/admin.js`)).status, 200);
+    const renderAdminLoginRes = await fetch(`${renderBaseUrl}${adminPath}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@natureplant.io', passcode: 'admin123' })
+    });
+    assert.strictEqual(renderAdminLoginRes.status, 200);
+
+    console.log('ALL SQLITE DUAL-SERVER TESTS PASSED (User Server + Standalone Admin Server + Render Server + SQLite DB verified).');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await new Promise((resolve) => adminServer.close(resolve));
+    await new Promise((resolve) => renderServer.close(resolve));
     if (hadSqlite && prevSqlite !== null) {
       fs.writeFileSync(SQLITE_PATH, prevSqlite);
     } else if (!hadSqlite && fs.existsSync(SQLITE_PATH)) {

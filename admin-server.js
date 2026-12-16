@@ -6,7 +6,7 @@ const QRCode = require('qrcode');
 const store = require('./lib/store');
 const db = require('./lib/db');
 
-const ADMIN_PORT = process.env.ADMIN_PORT || 4000;
+const ADMIN_PORT = process.env.PORT || process.env.ADMIN_PORT || 4000;
 const ADMIN_PUBLIC_DIR = path.join(__dirname, 'admin-panel', 'public');
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@natureplant.io';
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || 'admin123';
@@ -673,9 +673,9 @@ async function handleAdminApi(req, res, pathname) {
   return store.sendJson(res, 404, { error: 'Admin API endpoint not found.' });
 }
 
-const adminServer = http.createServer(async (req, res) => {
+async function handleAdminRequest(req, res, customPathname) {
   const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const pathname = urlObj.pathname;
+  const pathname = customPathname || urlObj.pathname;
 
   if (pathname.startsWith('/api/')) {
     await handleAdminApi(req, res, pathname);
@@ -683,7 +683,9 @@ const adminServer = http.createServer(async (req, res) => {
   }
 
   store.serveStaticDir(ADMIN_PUBLIC_DIR, req, res, pathname, 'index.html');
-});
+}
+
+const adminServer = http.createServer((req, res) => handleAdminRequest(req, res));
 
 if (require.main === module) {
   db.initDatabase().then(() => {
@@ -694,4 +696,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { adminServer };
+module.exports = { adminServer, handleAdminRequest };

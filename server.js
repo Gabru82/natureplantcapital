@@ -878,9 +878,9 @@ async function handleApi(req, res, pathname) {
   return store.sendJson(res, 404, { error: 'API endpoint not found.' });
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleUserRequest(req, res, customPathname) {
   const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const pathname = urlObj.pathname;
+  const pathname = customPathname || urlObj.pathname;
 
   if (pathname.startsWith('/api/')) {
     await handleApi(req, res, pathname);
@@ -888,7 +888,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   store.serveStaticDir(PUBLIC_DIR, req, res, pathname, 'index.html');
-});
+}
+
+const server = http.createServer((req, res) => handleUserRequest(req, res));
 
 if (require.main === module) {
   db.initDatabase().then(() => {
@@ -899,4 +901,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server };
+module.exports = { server, handleUserRequest };

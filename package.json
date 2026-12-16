@@ -6,7 +6,11 @@
   "scripts": {
     "start": "node server.js",
     "admin": "node admin-server.js",
+    "render": "node render-server.js",
     "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

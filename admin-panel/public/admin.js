@@ -1,5 +1,10 @@
 (() => {
   const ADMIN_TOKEN_KEY = 'natureplant_standalone_admin_token';
+  const ADMIN_BASE_PATH = (() => {
+    const clean = window.location.pathname.replace(/\/+$/, '');
+    if (!clean || clean === '/index.html') return '';
+    return clean.endsWith('/index.html') ? clean.slice(0, -'/index.html'.length) : clean;
+  })();
 
   const state = {
     adminToken: localStorage.getItem(ADMIN_TOKEN_KEY) || '',
@@ -48,7 +53,8 @@
     if (state.adminToken) {
       headers.Authorization = `Bearer ${state.adminToken}`;
     }
-    const res = await fetch(path, { ...options, headers });
+    const resolvedPath = path.startsWith('/') ? `${ADMIN_BASE_PATH}${path}` : path;
+    const res = await fetch(resolvedPath, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || 'Admin request failed');
@@ -615,7 +621,7 @@
     const p = d.paymentSettings;
     if (!p) return;
     $('adm-qr-upi-preview').textContent = `${p.merchantName} • ${p.upiId}`;
-    $('adm-qr-preview').src = p.customQrData || `/api/admin/payment-qr?v=${p.updatedAt}`;
+    $('adm-qr-preview').src = p.customQrData || `${ADMIN_BASE_PATH}/api/admin/payment-qr?v=${p.updatedAt}`;
     if (document.activeElement !== $('adm-pay-merchant')) {
       $('adm-pay-merchant').value = p.merchantName;
     }
