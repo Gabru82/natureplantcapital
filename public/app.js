@@ -606,13 +606,24 @@
               ? 'status-pending'
               : 'status-rejected';
 
+        const amtCls =
+          t.type === 'deposit'
+            ? 'amt-deposit'
+            : t.type === 'investment'
+              ? 'amt-invest'
+              : t.type === 'withdrawal'
+                ? 'amt-withdraw'
+                : isPositive
+                  ? 'amt-pos'
+                  : 'amt-neg';
+
         return `
           <tr>
             <td>${escapeHtml(dateStr)}</td>
             <td>${escapeHtml(t.title)}</td>
             <td><span class="txn-type">${escapeHtml(t.type)}</span></td>
             <td><span class="status-pill ${statusCls}">${escapeHtml(t.status)}</span></td>
-            <td class="text-right ${isPositive ? 'amt-pos' : 'amt-neg'}">
+            <td class="text-right ${amtCls}">
               ${isPositive ? '+' : '-'}${fmtMoney(Math.abs(t.amount))}
             </td>
           </tr>
@@ -770,9 +781,9 @@
     const m = state.selectedMachine;
     if (!m) return;
     const amount = Number($('invest-amount').value) || 0;
-    const dailyEarn = amount * (m.dailyRatePercent / 100);
-    const netProfit = dailyEarn * m.durationDays;
-    const totalPayout = amount + netProfit;
+    const dailyEarn = Math.round(amount * m.dailyRatePercent) / 100;
+    const netProfit = Math.round(dailyEarn * m.durationDays * 100) / 100;
+    const totalPayout = Math.round((amount + netProfit) * 100) / 100;
 
     $('calc-invest-amount').textContent = fmtMoney(amount);
     $('calc-daily-rate').textContent = `${m.dailyRatePercent}% / day`;

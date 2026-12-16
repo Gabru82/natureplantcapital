@@ -143,6 +143,56 @@ function applyTransactionDecisionSql(sqlDb, txnRow, decision) {
         now,
         txnRow.id
       ]);
+
+      // Award ₹25 one-time referral bonus to referrer when a referred friend adds money for the first time
+      if (user.referredBy) {
+        const refRow = db.queryOne(sqlDb, 'SELECT * FROM users WHERE id = ?', [user.referredBy]);
+        const alreadyGotDepositBonus = db.queryOne(
+          sqlDb,
+          "SELECT id FROM referral_rewards WHERE referrer_id = ? AND referred_user_id = ? AND reward_type IN ('deposit_bonus', 'signup_bonus')",
+          [user.referredBy, user.id]
+        );
+        if (refRow && !alreadyGotDepositBonus) {
+          const referrer = db.mapUserRow(refRow);
+          const depositBonus = 25;
+          const newRefWallet = store.roundMoney(referrer.walletBalance + depositBonus);
+          const newRefEarned = store.roundMoney((referrer.referralEarned || 0) + depositBonus);
+          db.runSql(sqlDb, 'UPDATE users SET wallet_balance = ?, referral_earned = ? WHERE id = ?', [
+            newRefWallet,
+            newRefEarned,
+            referrer.id
+          ]);
+          db.runSql(
+            sqlDb,
+            `INSERT INTO referral_rewards (
+              id, referrer_id, referred_user_id, reward_type, investment_id, invested_amount, reward_amount, description, created_at
+            ) VALUES (?, ?, ?, 'deposit_bonus', NULL, ?, ?, ?, ?)`,
+            [
+              'ref_' + crypto.randomBytes(6).toString('hex'),
+              referrer.id,
+              user.id,
+              txnRow.amount,
+              depositBonus,
+              `One-time ₹25 bonus for ${user.fullName}'s first add money (${store.formatINR(txnRow.amount)})`,
+              now
+            ]
+          );
+          db.runSql(
+            sqlDb,
+            `INSERT INTO transactions (
+              id, user_id, type, title, amount, status, created_at
+            ) VALUES (?, ?, 'referral', ?, ?, 'completed', ?)`,
+            [
+              'txn_' + crypto.randomBytes(6).toString('hex'),
+              referrer.id,
+              `Referral First Deposit Bonus — ${user.fullName}`,
+              depositBonus,
+              now
+            ]
+          );
+        }
+      }
+
       return { ok: true, message: `Approved ${store.formatINR(txnRow.amount)} deposit for ${user.fullName}.` };
     }
     if (txnRow.type === 'withdrawal') {

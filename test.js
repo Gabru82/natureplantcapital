@@ -107,9 +107,13 @@ async function runTests() {
     assert.strictEqual(machData.machines.length, 6);
     assert.strictEqual(machData.machines[0].minInvest, 299);
     assert.strictEqual(machData.machines[0].durationDays, 10);
+    const expectedPayouts = [683, 1460, 3406, 6995, 14989, 32499];
     for (let idx = 0; idx < machData.machines.length; idx++) {
       const m = machData.machines[idx];
       if (idx > 0) assert.ok(m.minInvest > machData.machines[idx - 1].minInvest);
+      const sampleDaily = Math.round((m.minInvest * (m.dailyRatePercent / 100) + Number.EPSILON) * 100) / 100;
+      const samplePayout = Math.round((m.minInvest + sampleDaily * m.durationDays + Number.EPSILON) * 100) / 100;
+      assert.strictEqual(samplePayout, expectedPayouts[idx]);
       const imgRes = await fetch(`${userBaseUrl}${m.image}`);
       assert.strictEqual(imgRes.status, 200);
     }
@@ -243,8 +247,8 @@ async function runTests() {
     assert.strictEqual(invRes.status, 201);
     const invData = await invRes.json();
     assert.strictEqual(invData.user.walletBalance, 701);
-    assert.strictEqual(invData.investment.dailyReturn, 44.85);
-    assert.strictEqual(invData.investment.totalPayoutAtMaturity, 747.5);
+    assert.strictEqual(invData.investment.dailyReturn, 38.4);
+    assert.strictEqual(invData.investment.totalPayoutAtMaturity, 683);
     const invId = invData.investment.id;
 
     // Verify Standalone Admin Panel stores and lists this user's stored investment under All Users
@@ -276,10 +280,10 @@ async function runTests() {
     });
     assert.strictEqual(claimRes.status, 200);
     const claimData = await claimRes.json();
-    assert.strictEqual(claimData.user.walletBalance, 745.85);
-    assert.strictEqual(claimData.user.withdrawableBalance, 44.85);
+    assert.strictEqual(claimData.user.walletBalance, 739.4);
+    assert.strictEqual(claimData.user.withdrawableBalance, 38.4);
 
-    // Cannot withdraw yet because return balance (₹44.85) is below ₹100 minimum (NO referral popup code returned)
+    // Cannot withdraw yet because return balance (₹38.40) is below ₹100 minimum (NO referral popup code returned)
     const lowReturnWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -289,7 +293,7 @@ async function runTests() {
     const lowReturnErr = await lowReturnWdRes.json();
     assert.notStrictEqual(lowReturnErr.code, 'REFERRAL_INVESTMENT_REQUIRED');
 
-    // Collect 4 more days of returns (5 days total -> ₹224.25 earned returns)
+    // Collect 4 more days of returns (5 days total -> ₹192 earned returns)
     for (let d = 0; d < 4; d++) {
       await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
         method: 'POST',
@@ -302,8 +306,8 @@ async function runTests() {
     });
     assert.strictEqual(claimMoreRes.status, 200);
     const claimMoreData = await claimMoreRes.json();
-    assert.strictEqual(claimMoreData.user.walletBalance, 925.25);
-    assert.strictEqual(claimMoreData.user.withdrawableBalance, 224.25);
+    assert.strictEqual(claimMoreData.user.walletBalance, 893);
+    assert.strictEqual(claimMoreData.user.withdrawableBalance, 192);
 
     // 9. Enforce ₹100 min, ₹300 max, and return-balance-only withdrawal rules
     assert.strictEqual(
@@ -375,7 +379,12 @@ async function runTests() {
     assert.strictEqual(uninvestedFriendWdData.totalReferredCount, 1);
     assert.strictEqual(uninvestedFriendWdData.investedReferredCount, 0);
 
-    // 9d. Friend adds ₹500 + Admin approves + friend invests ₹299 -> user unlocks withdrawal (+₹25 signup + ₹29.90 comm = ₹279.15 withdrawable)
+    // 9d. Friend adds ₹500 + Admin approves (+₹25) + friend invests ₹299 (+₹25 one-time) -> user unlocks withdrawal (₹242 withdrawable)
+    const meBeforeFriendDep = await (
+      await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    ).json();
+    assert.strictEqual(meBeforeFriendDep.user.withdrawableBalance, 192); // No bonus just for creating ID
+
     const fDepData = await (
       await fetch(`${userBaseUrl}/api/wallet/deposit`, {
         method: 'POST',
@@ -407,8 +416,8 @@ async function runTests() {
         body: JSON.stringify({ amount: 120, destination: 'Primary Bank' })
       })
     ).json();
-    assert.strictEqual(wd1Data.user.walletBalance, 860.15); // 925.25 + 25 + 29.90 - 120
-    assert.strictEqual(wd1Data.user.withdrawableBalance, 159.15);
+    assert.strictEqual(wd1Data.user.walletBalance, 823); // 893 + 25 (first deposit) + 25 (first invest) - 120
+    assert.strictEqual(wd1Data.user.withdrawableBalance, 122);
     const pendingWd1 = wd1Data.transactions.find((t) => t.type === 'withdrawal' && t.status === 'pending');
 
     const wd2Data = await (
@@ -418,8 +427,8 @@ async function runTests() {
         body: JSON.stringify({ amount: 100, destination: 'UPI Test' })
       })
     ).json();
-    assert.strictEqual(wd2Data.user.walletBalance, 760.15);
-    assert.strictEqual(wd2Data.user.withdrawableBalance, 59.15);
+    assert.strictEqual(wd2Data.user.walletBalance, 723);
+    assert.strictEqual(wd2Data.user.withdrawableBalance, 22);
     const pendingWd2 = wd2Data.transactions.find((t) => t.status === 'pending' && Math.abs(t.amount) === 100);
 
     assert.strictEqual(
@@ -444,9 +453,9 @@ async function runTests() {
     const meAfterWd = await (
       await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
     ).json();
-    assert.strictEqual(meAfterWd.user.walletBalance, 860.15);
+    assert.strictEqual(meAfterWd.user.walletBalance, 823);
     assert.strictEqual(meAfterWd.user.totalWithdrawn, 120);
-    assert.strictEqual(meAfterWd.user.withdrawableBalance, 159.15);
+    assert.strictEqual(meAfterWd.user.withdrawableBalance, 122);
 
     // 10. Admin pauses, resumes, and completes investment
     assert.strictEqual(
@@ -473,7 +482,7 @@ async function runTests() {
     const meAfterComp = await (
       await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
     ).json();
-    assert.strictEqual(meAfterComp.user.walletBalance, 1159.15);
+    assert.strictEqual(meAfterComp.user.walletBalance, 1122);
 
     // 11. Customer care inquiry + Admin reply on standalone Admin server
     const supData = await (
@@ -556,8 +565,8 @@ async function runTests() {
     });
     assert.strictEqual(badRefReg.status, 400);
 
-    // Helper: register member with leaderCode (gets ₹100 free), add ₹200 + approve, invest ₹299
-    async function registerFundAndInvest(name, phone, utr) {
+    // Helper: register member with leaderCode (gets ₹100 free), add ₹500 + approve (+₹25), invest ₹299 (+₹25 one-time)
+    async function registerFundAndInvest(name, phone, utr, verifyOneTimeOnly = false) {
       const mRes = await fetch(`${userBaseUrl}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -570,7 +579,13 @@ async function runTests() {
       });
       assert.strictEqual(mRes.status, 201);
       const mData = await mRes.json();
-      assert.strictEqual(mData.user.walletBalance, 100);
+      assert.strictEqual(mData.user.walletBalance, 50);
+      assert.strictEqual(mData.user.withdrawableBalance, 0);
+
+      if (verifyOneTimeOnly) {
+        const l0 = await (await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${leaderToken}` } })).json();
+        assert.strictEqual(l0.referralSummary.referralEarned, 0);
+      }
 
       const mDepData = await (
         await fetch(`${userBaseUrl}/api/wallet/deposit`, {
@@ -585,15 +600,55 @@ async function runTests() {
         headers: { Authorization: `Bearer ${adminToken}` }
       });
 
+      if (verifyOneTimeOnly) {
+        const l1 = await (await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${leaderToken}` } })).json();
+        assert.strictEqual(l1.referralSummary.referralEarned, 25);
+
+        // Second deposit by same friend must NOT award another ₹25
+        const mDep2Data = await (
+          await fetch(`${userBaseUrl}/api/wallet/deposit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mData.token}` },
+            body: JSON.stringify({ amount: 500, reference: `${utr}B` })
+          })
+        ).json();
+        const mDep2Txn = mDep2Data.transactions.find((t) => t.status === 'pending');
+        await fetch(`${adminBaseUrl}/api/admin/requests/${mDep2Txn.id}/approve`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` }
+        });
+        const l1b = await (await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${leaderToken}` } })).json();
+        assert.strictEqual(l1b.referralSummary.referralEarned, 25);
+      }
+
       const mInvRes = await fetch(`${userBaseUrl}/api/investments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mData.token}` },
         body: JSON.stringify({ machineId: 'agro-solar-x400', amount: 299 })
       });
       assert.strictEqual(mInvRes.status, 201);
+
+      if (verifyOneTimeOnly) {
+        const l2 = await (await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${leaderToken}` } })).json();
+        assert.strictEqual(l2.referralSummary.referralEarned, 50);
+
+        // Second investment & daily yield by same friend must NOT award another ₹25
+        const mInv2Res = await fetch(`${userBaseUrl}/api/investments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mData.token}` },
+          body: JSON.stringify({ machineId: 'agro-solar-x400', amount: 299 })
+        });
+        assert.strictEqual(mInv2Res.status, 201);
+        await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${mData.token}` }
+        });
+        const l2b = await (await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${leaderToken}` } })).json();
+        assert.strictEqual(l2b.referralSummary.referralEarned, 50);
+      }
     }
 
-    await registerFundAndInvest('Team Member One', '+91 92222 11111', 'REFUTR00001');
+    await registerFundAndInvest('Team Member One', '+91 92222 11111', 'REFUTR00001', true);
     await registerFundAndInvest('Team Member Two', '+91 93333 11111', 'REFUTR00002');
     await registerFundAndInvest('Team Member Three', '+91 94444 11111', 'REFUTR00003');
 
@@ -601,9 +656,9 @@ async function runTests() {
       await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${leaderToken}` } })
     ).json();
     assert.strictEqual(leaderMe.referralSummary.teamCount, 3);
-    assert.strictEqual(leaderMe.referralSummary.totalTeamInvestment, 897);
-    assert.strictEqual(leaderMe.referralSummary.referralEarned, 164.7);
-    assert.strictEqual(leaderMe.user.withdrawableBalance, 164.7);
+    assert.strictEqual(leaderMe.referralSummary.totalTeamInvestment, 1196);
+    assert.strictEqual(leaderMe.referralSummary.referralEarned, 150);
+    assert.strictEqual(leaderMe.user.withdrawableBalance, 150);
 
     // Leader withdraws ₹120 purely from referral extra income!
     const leaderWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
@@ -613,7 +668,13 @@ async function runTests() {
     });
     assert.strictEqual(leaderWdRes.status, 201);
     const leaderWdData = await leaderWdRes.json();
-    assert.strictEqual(leaderWdData.user.withdrawableBalance, 44.7);
+    assert.strictEqual(leaderWdData.user.withdrawableBalance, 30);
+
+    // Verify ledger amount color classes (deposit=white, investment=red, withdrawal=green)
+    const appJs = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+    const stylesCss = fs.readFileSync(path.join(__dirname, 'public', 'styles.css'), 'utf8');
+    assert.ok(appJs.includes("'amt-deposit'") && appJs.includes("'amt-invest'") && appJs.includes("'amt-withdraw'"));
+    assert.ok(stylesCss.includes('.amt-deposit') && stylesCss.includes('.amt-invest') && stylesCss.includes('.amt-withdraw'));
 
     // Verify SQLite database file exists and starts with SQLite magic header
     assert.ok(fs.existsSync(SQLITE_PATH));

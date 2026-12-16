@@ -1282,6 +1282,24 @@ body {
   font-weight: 600;
 }
 
+.amt-deposit {
+  font-family: var(--font-mono);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.amt-invest {
+  font-family: var(--font-mono);
+  color: #f87171;
+  font-weight: 600;
+}
+
+.amt-withdraw {
+  font-family: var(--font-mono);
+  color: #34d399;
+  font-weight: 600;
+}
+
 /* MODALS */
 .modal-backdrop {
   position: fixed;

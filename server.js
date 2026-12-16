@@ -149,7 +149,7 @@ async function handleApi(req, res, pathname) {
       const now = Date.now();
       const userId = 'usr_' + crypto.randomBytes(6).toString('hex');
       const ownRefCode = db.generateUniqueReferralCode(sqlDb, fullName);
-      const welcomeBonus = referrer ? 100 : 0;
+      const welcomeBonus = referrer ? 50 : 0;
 
       db.runSql(
         sqlDb,
@@ -191,45 +191,7 @@ async function handleApi(req, res, pathname) {
         );
       }
 
-      // Award ₹25 instant referral signup bonus to referrer (added to wallet & withdrawable referral income)
-      if (referrer) {
-        const signupBonus = 25;
-        const newRefWallet = store.roundMoney(referrer.walletBalance + signupBonus);
-        const newRefEarned = store.roundMoney((referrer.referralEarned || 0) + signupBonus);
-        db.runSql(sqlDb, 'UPDATE users SET wallet_balance = ?, referral_earned = ? WHERE id = ?', [
-          newRefWallet,
-          newRefEarned,
-          referrer.id
-        ]);
-        db.runSql(
-          sqlDb,
-          `INSERT INTO referral_rewards (
-            id, referrer_id, referred_user_id, reward_type, investment_id, invested_amount, reward_amount, description, created_at
-          ) VALUES (?, ?, ?, 'signup_bonus', NULL, 0, ?, ?, ?)`,
-          [
-            'ref_' + crypto.randomBytes(6).toString('hex'),
-            referrer.id,
-            userId,
-            signupBonus,
-            `Team signup bonus for inviting ${fullName}`,
-            now
-          ]
-        );
-        db.runSql(
-          sqlDb,
-          `INSERT INTO transactions (
-            id, user_id, type, title, amount, status, created_at
-          ) VALUES (?, ?, 'referral', ?, ?, 'completed', ?)`,
-          [
-            'txn_' + crypto.randomBytes(6).toString('hex'),
-            referrer.id,
-            `Referral Signup Bonus — ${fullName}`,
-            signupBonus,
-            now
-          ]
-        );
-      }
-
+      // Note: Referrer gets ₹25 one-time bonus when referred friend adds money for the first time (on deposit approval)
       const token = crypto.randomBytes(24).toString('hex');
       db.runSql(sqlDb, 'INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)', [token, userId, now]);
 
@@ -238,7 +200,7 @@ async function handleApi(req, res, pathname) {
         payload: {
           token,
           message: referrer
-            ? 'Registered with referral code! ₹100 free credit added to your wallet.'
+            ? 'Registered with referral code! ₹50 free credit (for investment only) added to your wallet.'
             : 'Account registered successfully without OTP.',
           ...db.buildUserPayloadSql(sqlDb, userId)
         }
@@ -603,50 +565,53 @@ async function handleApi(req, res, pathname) {
         ['txn_' + crypto.randomBytes(6).toString('hex'), session.user.id, 'investment', `Invested in ${machine.name}`, -amount, 'completed', now]
       );
 
-      // Award 10% extra referral profit to referrer when a referred team member invests
+      // Award ₹25 one-time referral bonus to referrer on the referred friend's FIRST investment only
       if (session.user.referredBy) {
         const refRow = db.queryOne(sqlDb, 'SELECT * FROM users WHERE id = ?', [session.user.referredBy]);
-        if (refRow) {
+        const alreadyRewarded = db.queryOne(
+          sqlDb,
+          "SELECT id FROM referral_rewards WHERE referrer_id = ? AND referred_user_id = ? AND reward_type IN ('first_investment_bonus', 'investment_commission')",
+          [session.user.referredBy, session.user.id]
+        );
+        if (refRow && !alreadyRewarded) {
           const referrer = db.mapUserRow(refRow);
-          const commission = store.roundMoney(amount * 0.1);
-          if (commission > 0) {
-            const newRefWallet = store.roundMoney(referrer.walletBalance + commission);
-            const newRefEarned = store.roundMoney((referrer.referralEarned || 0) + commission);
-            db.runSql(sqlDb, 'UPDATE users SET wallet_balance = ?, referral_earned = ? WHERE id = ?', [
-              newRefWallet,
-              newRefEarned,
-              referrer.id
-            ]);
-            db.runSql(
-              sqlDb,
-              `INSERT INTO referral_rewards (
-                id, referrer_id, referred_user_id, reward_type, investment_id, invested_amount, reward_amount, description, created_at
-              ) VALUES (?, ?, ?, 'investment_commission', ?, ?, ?, ?, ?)`,
-              [
-                'ref_' + crypto.randomBytes(6).toString('hex'),
-                referrer.id,
-                session.user.id,
-                invId,
-                amount,
-                commission,
-                `10% team profit on ${session.user.fullName}'s ${store.formatINR(amount)} investment in ${machine.name}`,
-                now
-              ]
-            );
-            db.runSql(
-              sqlDb,
-              `INSERT INTO transactions (
-                id, user_id, type, title, amount, status, created_at
-              ) VALUES (?, ?, 'referral', ?, ?, 'completed', ?)`,
-              [
-                'txn_' + crypto.randomBytes(6).toString('hex'),
-                referrer.id,
-                `10% Team Investment Profit — ${session.user.fullName}`,
-                commission,
-                now
-              ]
-            );
-          }
+          const investBonus = 25;
+          const newRefWallet = store.roundMoney(referrer.walletBalance + investBonus);
+          const newRefEarned = store.roundMoney((referrer.referralEarned || 0) + investBonus);
+          db.runSql(sqlDb, 'UPDATE users SET wallet_balance = ?, referral_earned = ? WHERE id = ?', [
+            newRefWallet,
+            newRefEarned,
+            referrer.id
+          ]);
+          db.runSql(
+            sqlDb,
+            `INSERT INTO referral_rewards (
+              id, referrer_id, referred_user_id, reward_type, investment_id, invested_amount, reward_amount, description, created_at
+            ) VALUES (?, ?, ?, 'first_investment_bonus', ?, ?, ?, ?, ?)`,
+            [
+              'ref_' + crypto.randomBytes(6).toString('hex'),
+              referrer.id,
+              session.user.id,
+              invId,
+              amount,
+              investBonus,
+              `One-time ₹25 bonus for ${session.user.fullName}'s first investment (${machine.name})`,
+              now
+            ]
+          );
+          db.runSql(
+            sqlDb,
+            `INSERT INTO transactions (
+              id, user_id, type, title, amount, status, created_at
+            ) VALUES (?, ?, 'referral', ?, ?, 'completed', ?)`,
+            [
+              'txn_' + crypto.randomBytes(6).toString('hex'),
+              referrer.id,
+              `Referral First Investment Bonus — ${session.user.fullName}`,
+              investBonus,
+              now
+            ]
+          );
         }
       }
 
