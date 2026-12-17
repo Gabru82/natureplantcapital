@@ -109,7 +109,7 @@ async function runTests() {
     assert.strictEqual(machData.machines.length, 6);
     assert.strictEqual(machData.machines[0].minInvest, 299);
     assert.strictEqual(machData.machines[0].durationDays, 10);
-    const expectedPayouts = [683, 1460, 3406, 6995, 14989, 32499];
+    const expectedPayouts = [478.4, 1018.3, 2338.2, 4623.15, 9498.1, 19998];
     for (let idx = 0; idx < machData.machines.length; idx++) {
       const m = machData.machines[idx];
       if (idx > 0) assert.ok(m.minInvest > machData.machines[idx - 1].minInvest);
@@ -249,8 +249,8 @@ async function runTests() {
     assert.strictEqual(invRes.status, 201);
     const invData = await invRes.json();
     assert.strictEqual(invData.user.walletBalance, 701);
-    assert.strictEqual(invData.investment.dailyReturn, 38.4);
-    assert.strictEqual(invData.investment.totalPayoutAtMaturity, 683);
+    assert.strictEqual(invData.investment.dailyReturn, 17.94);
+    assert.strictEqual(invData.investment.totalPayoutAtMaturity, 478.4);
     const invId = invData.investment.id;
 
     // Verify Standalone Admin Panel stores and lists this user's stored investment under All Users
@@ -292,10 +292,10 @@ async function runTests() {
     });
     assert.strictEqual(claimRes.status, 200);
     const claimData = await claimRes.json();
-    assert.strictEqual(claimData.user.walletBalance, 739.4);
-    assert.strictEqual(claimData.user.withdrawableBalance, 38.4);
+    assert.strictEqual(claimData.user.walletBalance, 718.94);
+    assert.strictEqual(claimData.user.withdrawableBalance, 17.94);
 
-    // Cannot withdraw yet because return balance (₹38.40) is below ₹100 minimum (NO referral popup code returned)
+    // Cannot withdraw yet because return balance (₹17.94) is below ₹100 minimum (NO referral popup code returned)
     const lowReturnWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -305,8 +305,8 @@ async function runTests() {
     const lowReturnErr = await lowReturnWdRes.json();
     assert.notStrictEqual(lowReturnErr.code, 'REFERRAL_INVESTMENT_REQUIRED');
 
-    // Collect 4 more days of returns via Admin (5 days total -> ₹192 earned returns)
-    for (let d = 0; d < 4; d++) {
+    // Collect 5 more days of returns via Admin (6 days total -> ₹107.64 earned returns)
+    for (let d = 0; d < 5; d++) {
       await fetch(`${adminBaseUrl}/api/admin/investments/${invId}/action`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
@@ -319,8 +319,8 @@ async function runTests() {
     });
     assert.strictEqual(claimMoreRes.status, 200);
     const claimMoreData = await claimMoreRes.json();
-    assert.strictEqual(claimMoreData.user.walletBalance, 893);
-    assert.strictEqual(claimMoreData.user.withdrawableBalance, 192);
+    assert.strictEqual(claimMoreData.user.walletBalance, 808.64);
+    assert.strictEqual(claimMoreData.user.withdrawableBalance, 107.64);
 
     // 9. Enforce ₹100 min and full available return-balance-only max withdrawal rules (no ₹300 cap)
     assert.strictEqual(
@@ -345,11 +345,11 @@ async function runTests() {
       400
     );
 
-    // 9b. User HAS withdrawable balance (₹224.25), but 0 referrals -> blocked with REFERRAL_INVESTMENT_REQUIRED
+    // 9b. User HAS withdrawable balance (₹107.64), but 0 referrals -> blocked with REFERRAL_INVESTMENT_REQUIRED
     const noRefWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ amount: 120, destination: 'Primary Bank' })
+      body: JSON.stringify({ amount: 100, destination: 'Primary Bank' })
     });
     assert.strictEqual(noRefWdRes.status, 403);
     const noRefWdData = await noRefWdRes.json();
@@ -374,7 +374,7 @@ async function runTests() {
     const uninvestedFriendWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ amount: 120, destination: 'Primary Bank' })
+      body: JSON.stringify({ amount: 100, destination: 'Primary Bank' })
     });
     assert.strictEqual(uninvestedFriendWdRes.status, 403);
     const uninvestedFriendWdData = await uninvestedFriendWdRes.json();
@@ -382,11 +382,11 @@ async function runTests() {
     assert.strictEqual(uninvestedFriendWdData.totalReferredCount, 1);
     assert.strictEqual(uninvestedFriendWdData.investedReferredCount, 0);
 
-    // 9d. Friend adds ₹500 + Admin approves (+₹25) + friend invests ₹299 (+₹25 one-time) -> user unlocks withdrawal (₹242 withdrawable)
+    // 9d. Friend adds ₹500 + Admin approves (+₹25) + friend invests ₹299 (+₹25 one-time) -> user unlocks withdrawal (₹157.64 withdrawable)
     const meBeforeFriendDep = await (
       await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
     ).json();
-    assert.strictEqual(meBeforeFriendDep.user.withdrawableBalance, 192); // No bonus just for creating ID
+    assert.strictEqual(meBeforeFriendDep.user.withdrawableBalance, 107.64); // No bonus just for creating ID
 
     const fDepData = await (
       await fetch(`${userBaseUrl}/api/wallet/deposit`, {
@@ -411,7 +411,7 @@ async function runTests() {
       201
     );
 
-    // Now user can withdraw ₹120 and ₹100!
+    // Withdrawal #1 succeeds (₹120); immediate 2nd withdrawal is blocked by 1-week cooldown!
     const wd1Data = await (
       await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
         method: 'POST',
@@ -419,33 +419,44 @@ async function runTests() {
         body: JSON.stringify({ amount: 120, destination: 'Primary Bank' })
       })
     ).json();
-    assert.strictEqual(wd1Data.user.walletBalance, 823); // 893 + 25 (first deposit) + 25 (first invest) - 120
-    assert.strictEqual(wd1Data.user.withdrawableBalance, 122);
+    assert.strictEqual(wd1Data.user.walletBalance, 738.64); // 808.64 + 25 + 25 - 120
+    assert.strictEqual(wd1Data.user.withdrawableBalance, 37.64);
+    assert.strictEqual(wd1Data.user.withdrawalLock.locked, true);
     const pendingWd1 = wd1Data.transactions.find((t) => t.type === 'withdrawal' && t.status === 'pending');
 
-    const wd2Data = await (
-      await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ amount: 100, destination: 'UPI Test' })
-      })
-    ).json();
-    assert.strictEqual(wd2Data.user.walletBalance, 723);
-    assert.strictEqual(wd2Data.user.withdrawableBalance, 22);
-    const pendingWd2 = wd2Data.transactions.find((t) => t.status === 'pending' && Math.abs(t.amount) === 100);
+    // Immediate 2nd withdrawal attempt fails with WITHDRAWAL_WEEKLY_LOCKED
+    const lockedWhilePendingRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 100, destination: 'UPI Test' })
+    });
+    assert.strictEqual(lockedWhilePendingRes.status, 400);
+    const lockedWhilePendingErr = await lockedWhilePendingRes.json();
+    assert.strictEqual(lockedWhilePendingErr.code, 'WITHDRAWAL_WEEKLY_LOCKED');
 
+    // If Admin rejects wd1, weekly lock clears & user can withdraw again
     assert.strictEqual(
       (
-        await fetch(`${adminBaseUrl}/api/admin/requests/${pendingWd1.id}/approve`, {
+        await fetch(`${adminBaseUrl}/api/admin/requests/${pendingWd1.id}/reject`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${adminToken}` }
         })
       ).status,
       200
     );
+
+    const wdRetryRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 120, destination: 'Primary Bank' })
+    });
+    assert.strictEqual(wdRetryRes.status, 201);
+    const wdRetryData = await wdRetryRes.json();
+    const pendingWdRetry = wdRetryData.transactions.find((t) => t.type === 'withdrawal' && t.status === 'pending');
+
     assert.strictEqual(
       (
-        await fetch(`${adminBaseUrl}/api/admin/requests/${pendingWd2.id}/reject`, {
+        await fetch(`${adminBaseUrl}/api/admin/requests/${pendingWdRetry.id}/approve`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${adminToken}` }
         })
@@ -456,9 +467,12 @@ async function runTests() {
     const meAfterWd = await (
       await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
     ).json();
-    assert.strictEqual(meAfterWd.user.walletBalance, 823);
+    assert.strictEqual(meAfterWd.user.walletBalance, 738.64);
     assert.strictEqual(meAfterWd.user.totalWithdrawn, 120);
-    assert.strictEqual(meAfterWd.user.withdrawableBalance, 122);
+    assert.strictEqual(meAfterWd.user.withdrawableBalance, 37.64);
+    assert.strictEqual(meAfterWd.user.withdrawalLock.locked, true);
+    assert.strictEqual(meAfterWd.user.withdrawalLock.reason, 'cooldown');
+    assert.ok(meAfterWd.user.withdrawalLock.unlockAt > Date.now() + 6 * 24 * 60 * 60 * 1000);
 
     // 10. Admin pauses, resumes, and completes investment
     assert.strictEqual(
@@ -485,40 +499,114 @@ async function runTests() {
     const meAfterComp = await (
       await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
     ).json();
-    assert.strictEqual(meAfterComp.user.walletBalance, 1122);
+    assert.strictEqual(meAfterComp.user.walletBalance, 1037.64);
 
-    // 10b. Verify user can withdraw MORE than ₹300 — up to their full available withdrawableBalance
-    const inv2Res = await fetch(`${userBaseUrl}/api/investments`, {
+    // 10b. Verify Big Plan (1.8x-2.0x) requires 2 referred friend investments & user can withdraw full balance > ₹300 + triggers 1-week lock
+    const bigEmail = `bigplan_${Date.now()}@example.com`;
+    const bigReg = await (
+      await fetch(`${userBaseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName: 'Big Plan Investor', email: bigEmail, phone: '+91 96111 22222' })
+      })
+    ).json();
+    const bigToken = bigReg.token;
+    const bigCode = bigReg.user.referralCode;
+    await fetch(`${adminBaseUrl}/api/admin/users/${bigReg.user.id}/adjust-wallet`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ machineId: 'hydrogrow-v8', amount: 599 })
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ amount: 2000 })
     });
-    assert.strictEqual(inv2Res.status, 201);
-    const inv2Data = await inv2Res.json();
-    for (let d = 0; d < 5; d++) {
-      await fetch(`${adminBaseUrl}/api/admin/investments/${inv2Data.investment.id}/action`, {
+    const bigInvData = await (
+      await fetch(`${userBaseUrl}/api/investments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bigToken}` },
+        body: JSON.stringify({ machineId: 'biopellet-m2200', amount: 1299 })
+      })
+    ).json();
+    for (let d = 0; d < 6; d++) {
+      await fetch(`${adminBaseUrl}/api/admin/investments/${bigInvData.investment.id}/action`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({ action: 'simulate-day' })
       });
     }
-    const claim2Res = await fetch(`${userBaseUrl}/api/investments/${inv2Data.investment.id}/claim`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    assert.strictEqual(claim2Res.status, 200);
-    const claim2Data = await claim2Res.json();
-    // 122 + (5 * 71.75 = 358.75) = 480.75 withdrawable
-    assert.strictEqual(claim2Data.user.withdrawableBalance, 480.75);
+    const bigClaimData = await (
+      await fetch(`${userBaseUrl}/api/investments/${bigInvData.investment.id}/claim`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${bigToken}` }
+      })
+    ).json();
+    assert.strictEqual(bigClaimData.user.withdrawableBalance, 389.7); // 6 * 64.95
 
+    // Refer 1 friend who invests -> still blocked because Big Plan needs 2 referred friends invested!
+    const bf1 = await (
+      await fetch(`${userBaseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: 'Big Ref 1',
+          email: `bref1_${Date.now()}@example.com`,
+          phone: '+91 96111 33333',
+          referralCode: bigCode
+        })
+      })
+    ).json();
+    await fetch(`${adminBaseUrl}/api/admin/users/${bf1.user.id}/adjust-wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ amount: 500 })
+    });
+    await fetch(`${userBaseUrl}/api/investments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bf1.token}` },
+      body: JSON.stringify({ machineId: 'agro-solar-x400', amount: 299 })
+    });
+    const oneRefBigWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bigToken}` },
+      body: JSON.stringify({ amount: 350, destination: 'Big Plan UPI' })
+    });
+    assert.strictEqual(oneRefBigWdRes.status, 403);
+    const oneRefBigWdErr = await oneRefBigWdRes.json();
+    assert.strictEqual(oneRefBigWdErr.code, 'REFERRAL_INVESTMENT_REQUIRED');
+    assert.strictEqual(oneRefBigWdErr.requiredReferredCount, 2);
+    assert.strictEqual(oneRefBigWdErr.investedReferredCount, 1);
+
+    // Refer 2nd friend who invests -> now unlocks & withdraws full ₹439.70 (> ₹300)!
+    const bf2 = await (
+      await fetch(`${userBaseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: 'Big Ref 2',
+          email: `bref2_${Date.now()}@example.com`,
+          phone: '+91 96111 44444',
+          referralCode: bigCode
+        })
+      })
+    ).json();
+    await fetch(`${adminBaseUrl}/api/admin/users/${bf2.user.id}/adjust-wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ amount: 500 })
+    });
+    await fetch(`${userBaseUrl}/api/investments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bf2.token}` },
+      body: JSON.stringify({ machineId: 'agro-solar-x400', amount: 299 })
+    });
+
+    // 389.70 + 25 (bf1) + 25 (bf2) = 439.70 full withdrawable
     const fullMaxWdRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ amount: 480.75, destination: 'Full Max UPI' })
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bigToken}` },
+      body: JSON.stringify({ amount: 439.7, destination: 'Full Max UPI' })
     });
     assert.strictEqual(fullMaxWdRes.status, 201);
     const fullMaxWdData = await fullMaxWdRes.json();
     assert.strictEqual(fullMaxWdData.user.withdrawableBalance, 0);
+    assert.strictEqual(fullMaxWdData.user.withdrawalLock.locked, true);
 
     // 11. Customer care inquiry + Admin reply on standalone Admin server
     const supData = await (

@@ -429,6 +429,24 @@ async function handleApi(req, res, pathname) {
         return { status: 403, payload: { error: 'Account suspended by Admin.' } };
       }
 
+      const lock = db.computeWithdrawalLock(sqlDb, session.user.id);
+      if (lock.locked) {
+        const hrsTotal = Math.ceil(lock.remainingMs / (60 * 60 * 1000));
+        const dLeft = Math.floor(hrsTotal / 24);
+        const hLeft = hrsTotal % 24;
+        return {
+          status: 400,
+          payload: {
+            code: 'WITHDRAWAL_WEEKLY_LOCKED',
+            withdrawalLock: lock,
+            error:
+              lock.reason === 'pending'
+                ? 'You already have a withdrawal request pending Admin approval. Only 1 withdrawal is allowed every week.'
+                : `You can only withdraw once every week. Next withdrawal unlocks in ${dLeft}d ${hLeft}h.`
+          }
+        };
+      }
+
       const { withdrawableBalance } = db.computeWithdrawableBalance(sqlDb, session.user);
       if (amount > withdrawableBalance) {
         if (withdrawableBalance < 100) {
@@ -449,17 +467,22 @@ async function handleApi(req, res, pathname) {
 
       // Only checked AFTER verifying user has the required withdrawable amount
       const refStats = db.getInvestedReferralStats(sqlDb, session.user.id);
-      if (refStats.investedReferredCount < 1) {
+      const reqCount = refStats.requiredReferredCount || 1;
+      if (refStats.investedReferredCount < reqCount) {
         return {
           status: 403,
           payload: {
             code: 'REFERRAL_INVESTMENT_REQUIRED',
+            requiredReferredCount: reqCount,
+            hasBigPlanInvestment: refStats.hasBigPlanInvestment,
             totalReferredCount: refStats.totalReferredCount,
-            investedReferredCount: 0,
+            investedReferredCount: refStats.investedReferredCount,
             error:
-              refStats.totalReferredCount > 0
-                ? 'Your referred friend created an account, but has not invested yet. At least 1 referred friend must complete a machine investment before you can withdraw.'
-                : 'To withdraw, at least 1 referred friend must join using your referral code and invest in a machine plan.'
+              reqCount >= 2
+                ? `Big investment plans (1.8x–2.0x) require 2 referred friends to invest before withdrawal (${refStats.investedReferredCount}/2 invested so far).`
+                : refStats.totalReferredCount > 0
+                  ? 'Your referred friend created an account, but has not invested yet. At least 1 referred friend must complete a machine investment before you can withdraw.'
+                  : 'To withdraw, at least 1 referred friend must join using your referral code and invest in a machine plan.'
           }
         };
       }

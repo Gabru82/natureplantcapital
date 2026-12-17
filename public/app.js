@@ -14,7 +14,8 @@
     activeFilter: 'all',
     ledgerFilter: 'all',
     selectedMachine: null,
-    tickerTimerId: null
+    tickerTimerId: null,
+    withdrawTimerId: null
   };
 
   const PAYOUT_FIRST_NAMES = [
@@ -217,6 +218,7 @@
     state.user = null;
     localStorage.removeItem(TOKEN_KEY);
     stopWithdrawalTicker();
+    stopWithdrawalTimer();
     renderAuthOrApp();
     showToast('You have been signed out.');
   });
@@ -256,6 +258,7 @@
       }
     } else {
       stopWithdrawalTicker();
+    stopWithdrawalTimer();
     }
   }
 
@@ -331,6 +334,79 @@
     return true;
   }
 
+  function formatCountdownMs(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    return `${days}d ${String(hours).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+  }
+
+  function stopWithdrawalTimer() {
+    if (state.withdrawTimerId) {
+      clearInterval(state.withdrawTimerId);
+      state.withdrawTimerId = null;
+    }
+  }
+
+  function updateWithdrawalCountdownUi() {
+    const u = state.user;
+    if (!u) return;
+    const lock = u.withdrawalLock;
+    const isLocked = Boolean(lock && lock.locked && lock.unlockAt && lock.unlockAt > Date.now());
+    const remainingMs = isLocked ? Math.max(0, lock.unlockAt - Date.now()) : 0;
+
+    if (!isLocked && lock && lock.locked && lock.reason === 'cooldown') {
+      lock.locked = false;
+      stopWithdrawalTimer();
+    }
+
+    const hintEl = $('stat-claimable-hint');
+    if (hintEl) {
+      if (isLocked) {
+        hintEl.textContent = `Next withdrawal unlocks in ${formatCountdownMs(remainingMs)}`;
+      } else {
+        hintEl.textContent =
+          u.pendingClaimable > 0
+            ? `Withdrawable: ${fmtMoney(u.withdrawableBalance)} • ${fmtMoney(u.pendingClaimable)} ready to claim`
+            : `Withdrawable Returns: ${fmtMoney(u.withdrawableBalance)} (Min ₹100 • 1/week)`;
+      }
+    }
+
+    const timerBox = $('withdraw-weekly-timer-box');
+    const countdownEl = $('withdraw-weekly-countdown');
+    const reasonEl = $('withdraw-weekly-reason');
+    const submitBtn = $('withdraw-submit-btn');
+    if (timerBox && countdownEl && reasonEl && submitBtn) {
+      if (isLocked) {
+        timerBox.classList.remove('hidden');
+        countdownEl.textContent = formatCountdownMs(remainingMs);
+        reasonEl.textContent =
+          lock.reason === 'pending'
+            ? 'Your withdrawal request is pending Admin approval. Only 1 withdrawal is allowed every week.'
+            : 'Weekly withdrawal completed. Next withdrawal unlocks automatically when this 7-day timer finishes.';
+        submitBtn.disabled = true;
+      } else {
+        timerBox.classList.add('hidden');
+        submitBtn.disabled = false;
+      }
+    }
+  }
+
+  function syncWithdrawalTimer() {
+    updateWithdrawalCountdownUi();
+    const lock = state.user && state.user.withdrawalLock;
+    const shouldTick = Boolean(lock && lock.locked && lock.unlockAt && lock.unlockAt > Date.now());
+    if (shouldTick) {
+      if (!state.withdrawTimerId) {
+        state.withdrawTimerId = setInterval(updateWithdrawalCountdownUi, 1000);
+      }
+    } else {
+      stopWithdrawalTimer();
+    }
+  }
+
   function renderHeaderAndStats() {
     const u = state.user;
     if (!u) return;
@@ -343,10 +419,7 @@
     $('stat-capital').textContent = fmtMoney(u.activeCapital);
     $('stat-daily').textContent = `+${fmtMoney(u.dailyProjectedIncome)} / day`;
     $('stat-earned').textContent = fmtMoney(u.totalEarned);
-    $('stat-claimable-hint').textContent =
-      u.pendingClaimable > 0
-        ? `Withdrawable: ${fmtMoney(u.withdrawableBalance)} • ${fmtMoney(u.pendingClaimable)} ready to claim`
-        : `Withdrawable Returns: ${fmtMoney(u.withdrawableBalance)} (Min ₹100)`;
+    syncWithdrawalTimer();
 
     const activeCount = state.investments.filter((i) => i.status === 'active').length;
     $('nav-active-count').textContent = String(activeCount);
@@ -1005,14 +1078,16 @@
     }
 
     const hintEl = $('withdraw-eligibility-hint');
+    const reqRefs = Number((state.referralSummary && state.referralSummary.requiredReferredCount) || 1);
     if (withdrawable < 100) {
       hintEl.textContent =
         'You need at least ₹100 in earned returns to withdraw. Invest in a machine and collect returns first.';
       hintEl.style.color = 'var(--amber)';
     } else {
-      hintEl.textContent = `Eligible to withdraw ₹100 up to ${fmtMoney(withdrawable)} (your full available withdrawable balance).`;
+      hintEl.textContent = `Eligible to withdraw ₹100 up to ${fmtMoney(withdrawable)} (once per week • requires ${reqRefs} referred friend investment${reqRefs > 1 ? 's' : ''}).`;
       hintEl.style.color = 'var(--text-soft)';
     }
+    syncWithdrawalTimer();
     openModal('withdraw-modal');
   });
 
@@ -1027,13 +1102,19 @@
     $('withdraw-amount').value = withdrawable > 0 ? String(withdrawable) : '';
   });
 
-  function openReferralRequiredPopup(customMessage) {
+  function openReferralRequiredPopup(customMessage, customReqCount) {
     const r = state.referralSummary || {};
     const totalReferred = Number(r.teamCount || 0);
+    const investedReferred = Number(r.investedTeamCount || 0);
+    const reqCount = Number(customReqCount || r.requiredReferredCount || 1);
+
+    $('ref-req-title').textContent = `${reqCount} Referred Friend Investment${reqCount > 1 ? 's' : ''} Required`;
     const defaultMsg =
-      totalReferred > 0
-        ? 'Your referred friend has created an account, but has not invested in a machine yet. At least 1 referred friend must complete an investment before you can withdraw.'
-        : 'You have not referred any friend yet. At least 1 referred friend must join using your referral code and invest in a machine plan before you can withdraw.';
+      reqCount >= 2
+        ? `Big investment plans (1.8x–2.0x) require 2 referred friends to invest before withdrawal (${investedReferred}/2 invested so far).`
+        : totalReferred > 0
+          ? 'Your referred friend has created an account, but has not invested in a machine yet. At least 1 referred friend must complete an investment before you can withdraw.'
+          : 'You have not referred any friend yet. At least 1 referred friend must join using your referral code and invest in a machine plan before you can withdraw.';
 
     $('ref-req-message').textContent = customMessage || defaultMsg;
     $('ref-req-code').textContent = r.referralCode || (state.user && state.user.referralCode) || 'NP------';
@@ -1067,7 +1148,16 @@
     const destination = $('withdraw-destination').value.trim();
     const withdrawable = Number(state.user.withdrawableBalance || 0);
 
-    // 1. Check amount & withdrawable balance FIRST (do not show referral popup if user lacks required amount)
+    // 1. Check weekly cooldown lock first
+    const lock = state.user && state.user.withdrawalLock;
+    if (lock && lock.locked && lock.unlockAt && lock.unlockAt > Date.now()) {
+      syncWithdrawalTimer();
+      errBox.textContent = `Weekly withdrawal limit active. Next withdrawal unlocks in ${formatCountdownMs(lock.unlockAt - Date.now())}.`;
+      errBox.classList.remove('hidden');
+      return;
+    }
+
+    // 2. Check amount & withdrawable balance (do not show referral popup if user lacks required amount)
     if (!Number.isFinite(amount) || amount < 100) {
       errBox.textContent = 'Minimum withdrawal amount is ₹100.';
       errBox.classList.remove('hidden');
@@ -1082,10 +1172,11 @@
       return;
     }
 
-    // 2. Only when user HAS the required withdrawable amount, check if at least 1 referred friend has invested
+    // 3. Only when user HAS the required withdrawable amount, check if required referred friends (1 or 2) invested
     const investedTeamCount = Number((state.referralSummary && state.referralSummary.investedTeamCount) || 0);
-    if (investedTeamCount < 1) {
-      openReferralRequiredPopup();
+    const requiredTeamCount = Number((state.referralSummary && state.referralSummary.requiredReferredCount) || 1);
+    if (investedTeamCount < requiredTeamCount) {
+      openReferralRequiredPopup(null, requiredTeamCount);
       return;
     }
 
@@ -1100,8 +1191,12 @@
       showToast(data.message);
     } catch (err) {
       if (err.code === 'REFERRAL_INVESTMENT_REQUIRED') {
-        openReferralRequiredPopup(err.message);
+        openReferralRequiredPopup(err.message, err.data && err.data.requiredReferredCount);
         return;
+      }
+      if (err.code === 'WITHDRAWAL_WEEKLY_LOCKED' && err.data && err.data.withdrawalLock) {
+        state.user.withdrawalLock = err.data.withdrawalLock;
+        syncWithdrawalTimer();
       }
       errBox.textContent = err.message;
       errBox.classList.remove('hidden');
