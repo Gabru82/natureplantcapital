@@ -15,3 +15,5 @@ services:
         value: admin@natureplant.io
       - key: ADMIN_PASSCODE
         sync: false
+      - key: DATABASE_URL
+        sync: false

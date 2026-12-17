@@ -37,7 +37,11 @@ if (require.main === module) {
       console.log(`NaturePlant Render Server running on port ${PORT}`);
       console.log(`User Website: /`);
       console.log(`Private Admin Panel: ${getAdminPath()}/`);
-      console.log(`Connected to SQLite database: ${db.SQLITE_PATH}`);
+      console.log(
+        db.isPostgresEnabled()
+          ? 'Connected to PostgreSQL persistent store (DATABASE_URL).'
+          : `Connected to SQLite database: ${db.SQLITE_PATH}`
+      );
     });
   });
 }

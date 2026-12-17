@@ -724,8 +724,57 @@ async function runTests() {
     });
     assert.strictEqual(renderAdminLoginRes.status, 200);
 
-    console.log('ALL SQLITE DUAL-SERVER TESTS PASSED (User Server + Standalone Admin Server + Render Server + SQLite DB verified).');
+    // 14. Verify PostgreSQL persistent storage mode survives simulated container restarts (no local disk needed)
+    let storedPgBytes = null;
+    const mockPgPool = {
+      async query(sql, params = []) {
+        if (/SELECT db_bytes FROM natureplant_state/i.test(sql)) {
+          return { rows: storedPgBytes ? [{ db_bytes: storedPgBytes }] : [] };
+        }
+        return { rows: [] };
+      },
+      async connect() {
+        return {
+          async query(sql, params = []) {
+            if (/SELECT db_bytes FROM natureplant_state/i.test(sql)) {
+              return { rows: storedPgBytes ? [{ db_bytes: storedPgBytes }] : [] };
+            }
+            if (/INSERT INTO natureplant_state/i.test(sql) || /UPDATE natureplant_state/i.test(sql)) {
+              storedPgBytes = Buffer.from(params[0]);
+            }
+            return { rows: [] };
+          },
+          release() {}
+        };
+      }
+    };
+
+    db.setPgPoolForTests(mockPgPool);
+    const pgHealth = await (await fetch(`${renderBaseUrl}/api/health`)).json();
+    assert.strictEqual(pgHealth.storage, 'postgresql');
+
+    const pgEmail = `pgpersist_${Date.now()}@example.com`;
+    const pgRegRes = await fetch(`${renderBaseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName: 'Persist User', email: pgEmail, phone: '+91 96666 55555' })
+    });
+    assert.strictEqual(pgRegRes.status, 201);
+
+    // Simulate container restart by resetting in-memory DB init promise while keeping storedPgBytes
+    db.resetInitForTests();
+    const pgLoginRes = await fetch(`${renderBaseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: pgEmail, phone: '+919666655555' })
+    });
+    assert.strictEqual(pgLoginRes.status, 200);
+    const pgLoginData = await pgLoginRes.json();
+    assert.strictEqual(pgLoginData.user.fullName, 'Persist User');
+
+    console.log('ALL SQLITE DUAL-SERVER TESTS PASSED (User Server + Standalone Admin Server + Render Server + SQLite/Postgres persistence verified).');
   } finally {
+    db.setPgPoolForTests(null);
     await new Promise((resolve) => server.close(resolve));
     await new Promise((resolve) => adminServer.close(resolve));
     await new Promise((resolve) => renderServer.close(resolve));

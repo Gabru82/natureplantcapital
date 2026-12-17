@@ -23,7 +23,11 @@ function getSessionRow(sqlDb, req) {
 async function handleApi(req, res, pathname) {
   if (req.method === 'GET' && pathname === '/api/health') {
     await db.initDatabase();
-    return store.sendJson(res, 200, { ok: true, service: 'NaturePlant Capital User API (SQLite)' });
+    return store.sendJson(res, 200, {
+      ok: true,
+      storage: db.isPostgresEnabled() ? 'postgresql' : 'sqlite',
+      service: 'NaturePlant Capital User API'
+    });
   }
 
   if (pathname.startsWith('/api/admin/')) {
