@@ -542,6 +542,37 @@ async function handleAdminApi(req, res, pathname) {
     return store.sendJson(res, outcome.status, outcome.payload);
   }
 
+  // Delete user account permanently along with all sessions, investments, transactions, and inquiries
+  if (req.method === 'DELETE' && userEditMatch) {
+    const uId = userEditMatch[1];
+    const outcome = await db.mutateDb((sqlDb) => {
+      const adm = getAdminSession(sqlDb, req);
+      if (!adm) return { status: 401, payload: { error: 'Admin authentication required.' } };
+
+      const row = db.queryOne(sqlDb, 'SELECT * FROM users WHERE id = ?', [uId]);
+      if (!row) return { status: 404, payload: { error: 'User not found.' } };
+      const u = db.mapUserRow(row);
+
+      db.runSql(sqlDb, 'DELETE FROM sessions WHERE user_id = ?', [uId]);
+      db.runSql(sqlDb, 'DELETE FROM referral_rewards WHERE referrer_id = ? OR referred_user_id = ?', [uId, uId]);
+      db.runSql(sqlDb, 'UPDATE users SET referred_by = NULL WHERE referred_by = ?', [uId]);
+      db.runSql(sqlDb, 'DELETE FROM investments WHERE user_id = ?', [uId]);
+      db.runSql(sqlDb, 'DELETE FROM transactions WHERE user_id = ?', [uId]);
+      db.runSql(sqlDb, 'DELETE FROM inquiries WHERE user_id = ?', [uId]);
+      db.runSql(sqlDb, 'DELETE FROM users WHERE id = ?', [uId]);
+
+      return {
+        status: 200,
+        payload: {
+          message: `Permanently deleted user account "${u.fullName}" (${u.email}).`,
+          ...buildAdminPayloadSql(sqlDb)
+        }
+      };
+    });
+
+    return store.sendJson(res, outcome.status, outcome.payload);
+  }
+
   const userWalletMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/adjust-wallet$/);
   if (req.method === 'POST' && userWalletMatch) {
     const uId = userWalletMatch[1];
@@ -552,7 +583,8 @@ async function handleAdminApi(req, res, pathname) {
       return store.sendJson(res, 400, { error: e.message });
     }
     const delta = store.roundMoney(body.amount);
-    const note = String(body.note || 'Admin Wallet Adjustment').trim();
+    const defaultNote = delta > 0 ? 'Admin Wallet Credit' : 'Admin Wallet Deduction';
+    const note = String(body.note || defaultNote).trim();
     if (!Number.isFinite(delta) || delta === 0) {
       return store.sendJson(res, 400, { error: 'Enter a non-zero adjustment amount.' });
     }
@@ -566,7 +598,12 @@ async function handleAdminApi(req, res, pathname) {
       const targetUser = db.mapUserRow(row);
 
       if (targetUser.walletBalance + delta < 0) {
-        return { status: 400, payload: { error: 'Resulting wallet balance cannot be negative.' } };
+        return {
+          status: 400,
+          payload: {
+            error: `Cannot deduct ${store.formatINR(Math.abs(delta))} because ${targetUser.fullName}'s wallet balance is only ${store.formatINR(targetUser.walletBalance)}.`
+          }
+        };
       }
 
       const newBal = store.roundMoney(targetUser.walletBalance + delta);

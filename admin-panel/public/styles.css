@@ -486,9 +486,33 @@ body {
 
 .admin-action-row {
   display: inline-flex;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
+}
+
+.admin-wallet-adjust {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-wallet-input {
+  width: 130px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  outline: none;
+}
+
+.admin-wallet-input:focus {
+  border-color: var(--amber);
 }
 
 .amt-pos {
@@ -753,6 +777,15 @@ body {
   .plan-edit-grid,
   .user-vault-stats {
     grid-template-columns: 1fr;
+  }
+  .admin-action-row,
+  .admin-wallet-adjust {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .admin-wallet-input {
+    flex: 1;
+    min-width: 110px;
   }
   .ledger-table th,
   .ledger-table td {

@@ -570,6 +570,71 @@ async function runTests() {
     });
     assert.strictEqual(activeLoginRes.status, 200);
 
+    // 12b. Admin custom amount give/cut (non-500) & permanent Delete Account
+    const tempEmail = `todelete_${Date.now()}@example.com`;
+    const tempReg = await (
+      await fetch(`${userBaseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: 'Delete Target',
+          email: tempEmail,
+          phone: '+91 97777 88888',
+          referralCode: userRefCode
+        })
+      })
+    ).json();
+    const tempUserId = tempReg.user.id;
+    assert.strictEqual(tempReg.user.walletBalance, 50);
+
+    // Admin gives ₹275 custom amount
+    const giveRes = await fetch(`${adminBaseUrl}/api/admin/users/${tempUserId}/adjust-wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ amount: 275, note: 'Admin Added ₹275' })
+    });
+    assert.strictEqual(giveRes.status, 200);
+    const giveData = await giveRes.json();
+    assert.strictEqual(giveData.users.find((u) => u.id === tempUserId).walletBalance, 325);
+
+    // Admin cuts ₹125 custom amount
+    const cutRes = await fetch(`${adminBaseUrl}/api/admin/users/${tempUserId}/adjust-wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ amount: -125, note: 'Admin Deducted ₹125' })
+    });
+    assert.strictEqual(cutRes.status, 200);
+    const cutData = await cutRes.json();
+    assert.strictEqual(cutData.users.find((u) => u.id === tempUserId).walletBalance, 200);
+
+    // Cannot cut more than user wallet balance
+    const overCutRes = await fetch(`${adminBaseUrl}/api/admin/users/${tempUserId}/adjust-wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ amount: -999 })
+    });
+    assert.strictEqual(overCutRes.status, 400);
+
+    // Admin deletes user account permanently
+    const delUserRes = await fetch(`${adminBaseUrl}/api/admin/users/${tempUserId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.strictEqual(delUserRes.status, 200);
+    const delUserData = await delUserRes.json();
+    assert.ok(!delUserData.users.some((u) => u.id === tempUserId));
+
+    const deletedLoginRes = await fetch(`${userBaseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: tempEmail, phone: '+919777788888' })
+    });
+    assert.strictEqual(deletedLoginRes.status, 401);
+
+    const adminJsText = fs.readFileSync(path.join(__dirname, 'admin-panel', 'public', 'admin.js'), 'utf8');
+    assert.ok(adminJsText.includes('data-adm-wallet-input') && adminJsText.includes('data-adm-delete-user'));
+    assert.ok(!adminJsText.includes('data-adm-delta="500"'));
+
     // 13. Referral & Team system: unique code, signup bonus, 10% team investment commission, and withdrawable income
     const refLeaderRes = await fetch(`${userBaseUrl}/api/auth/register`, {
       method: 'POST',

@@ -342,10 +342,23 @@
                 </div>
               </div>
               <div class="admin-action-row">
-                <button type="button" class="btn btn-outline btn-sm" data-adm-wallet-user="${escapeHtml(u.id)}" data-adm-delta="500">+₹500 Wallet</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-adm-wallet-user="${escapeHtml(u.id)}" data-adm-delta="-500">-₹500 Wallet</button>
-                <button type="button" class="btn ${isSuspended ? 'btn-primary' : 'btn-danger-soft'} btn-sm" data-adm-toggle-user="${escapeHtml(u.id)}" data-adm-next-status="${isSuspended ? 'active' : 'suspended'}">
+                <div class="admin-wallet-adjust">
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    placeholder="Enter ₹ amount"
+                    class="admin-wallet-input"
+                    data-adm-wallet-input="${escapeHtml(u.id)}"
+                  />
+                  <button type="button" class="btn btn-primary btn-sm" data-adm-wallet-action="give" data-adm-user="${escapeHtml(u.id)}">+ Give Money</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-adm-wallet-action="cut" data-adm-user="${escapeHtml(u.id)}">- Cut Amount</button>
+                </div>
+                <button type="button" class="btn ${isSuspended ? 'btn-primary' : 'btn-outline'} btn-sm" data-adm-toggle-user="${escapeHtml(u.id)}" data-adm-next-status="${isSuspended ? 'active' : 'suspended'}">
                   ${isSuspended ? 'Activate Account' : 'Suspend Account'}
+                </button>
+                <button type="button" class="btn btn-danger-soft btn-sm" data-adm-delete-user="${escapeHtml(u.id)}" data-adm-user-name="${escapeHtml(u.fullName)}">
+                  Delete Account
                 </button>
               </div>
             </div>
@@ -396,14 +409,45 @@
       })
       .join('');
 
-    container.querySelectorAll('[data-adm-wallet-user]').forEach((btn) => {
+    container.querySelectorAll('[data-adm-wallet-action]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const userId = btn.getAttribute('data-adm-wallet-user');
-        const amount = Number(btn.getAttribute('data-adm-delta'));
+        const userId = btn.getAttribute('data-adm-user');
+        const mode = btn.getAttribute('data-adm-wallet-action');
+        const input = container.querySelector(`[data-adm-wallet-input="${userId}"]`);
+        const entered = Number(input ? input.value : '');
+        if (!Number.isFinite(entered) || entered <= 0) {
+          showToast('Please enter a valid amount greater than ₹0.', true);
+          if (input) input.focus();
+          return;
+        }
+        const amount = mode === 'cut' ? -Math.abs(entered) : Math.abs(entered);
         try {
           const data = await adminApi(`/api/admin/users/${userId}/adjust-wallet`, {
             method: 'POST',
-            body: JSON.stringify({ amount, note: `Admin Adjustment (${amount > 0 ? '+' : ''}₹${amount})` })
+            body: JSON.stringify({
+              amount,
+              note: mode === 'cut' ? `Admin Deducted ₹${Math.abs(entered)}` : `Admin Added ₹${Math.abs(entered)}`
+            })
+          });
+          state.adminData = data;
+          renderAdmin();
+          showToast(data.message);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-adm-delete-user]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const userId = btn.getAttribute('data-adm-delete-user');
+        const userName = btn.getAttribute('data-adm-user-name') || 'this user';
+        if (!window.confirm(`Permanently delete "${userName}" and all their investments, transactions, and sessions? This cannot be undone.`)) {
+          return;
+        }
+        try {
+          const data = await adminApi(`/api/admin/users/${userId}`, {
+            method: 'DELETE'
           });
           state.adminData = data;
           renderAdmin();
