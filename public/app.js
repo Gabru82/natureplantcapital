@@ -536,7 +536,7 @@
                         ? '<span style="color: #fca5a5; font-size: 0.84rem;">Cancelled &amp; refunded</span>'
                         : canClaim
                           ? `<strong class="text-emerald">${inv.claimableDays}d yield ready: ${fmtMoney(inv.claimableAmount)}</strong>`
-                          : '<span style="color: var(--text-soft); font-size: 0.84rem;">Accruing daily yield — click "+1 Operating Day" to test payout</span>'
+                          : '<span style="color: var(--text-soft); font-size: 0.84rem;">Daily yield accrues automatically every 24 hours</span>'
                 }
               </div>
               ${
@@ -1108,18 +1108,7 @@
     }
   });
 
-  // Portfolio yield simulation & claim
-  $('simulate-day-btn').addEventListener('click', async () => {
-    try {
-      const data = await api('/api/investments/simulate-day', { method: 'POST' });
-      applyUserPayload(data);
-      renderAll();
-      showToast(data.message);
-    } catch (err) {
-      showToast(err.message, true);
-    }
-  });
-
+  // Portfolio yield claim
   async function claimInvestment(investmentId) {
     try {
       const data = await api(`/api/investments/${investmentId}/claim`, { method: 'POST' });

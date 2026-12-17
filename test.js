@@ -36,6 +36,8 @@ async function runTests() {
     assert.ok(!html.includes('admin123'));
     assert.ok(!html.includes('fill-demo-btn'));
     assert.ok(!html.includes('Try Demo Investor Account'));
+    assert.ok(!html.includes('simulate-day-btn'));
+    assert.ok(!html.includes('+1 Operating Day'));
 
     // Demo account removed: logging in without registering first fails with 401
     const demoLoginRes = await fetch(`${userBaseUrl}/api/auth/login`, {
@@ -263,12 +265,22 @@ async function runTests() {
     assert.strictEqual(storedUser.storedInvestments[0].id, invId);
     assert.strictEqual(storedUser.storedInvestments[0].amount, 299);
 
-    // 8. Simulate +1 operating day and claim return
+    // 8. User-side /api/investments/simulate-day is removed (404); Admin-only simulate-day advances days for testing
     assert.strictEqual(
       (
         await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` }
+        })
+      ).status,
+      404
+    );
+    assert.strictEqual(
+      (
+        await fetch(`${adminBaseUrl}/api/admin/investments/${invId}/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          body: JSON.stringify({ action: 'simulate-day' })
         })
       ).status,
       200
@@ -293,11 +305,12 @@ async function runTests() {
     const lowReturnErr = await lowReturnWdRes.json();
     assert.notStrictEqual(lowReturnErr.code, 'REFERRAL_INVESTMENT_REQUIRED');
 
-    // Collect 4 more days of returns (5 days total -> ₹192 earned returns)
+    // Collect 4 more days of returns via Admin (5 days total -> ₹192 earned returns)
     for (let d = 0; d < 4; d++) {
-      await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
+      await fetch(`${adminBaseUrl}/api/admin/investments/${invId}/action`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ action: 'simulate-day' })
       });
     }
     const claimMoreRes = await fetch(`${userBaseUrl}/api/investments/${invId}/claim`, {
@@ -483,9 +496,10 @@ async function runTests() {
     assert.strictEqual(inv2Res.status, 201);
     const inv2Data = await inv2Res.json();
     for (let d = 0; d < 5; d++) {
-      await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
+      await fetch(`${adminBaseUrl}/api/admin/investments/${inv2Data.investment.id}/action`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ action: 'simulate-day' })
       });
     }
     const claim2Res = await fetch(`${userBaseUrl}/api/investments/${inv2Data.investment.id}/claim`, {
@@ -661,9 +675,11 @@ async function runTests() {
           body: JSON.stringify({ machineId: 'agro-solar-x400', amount: 299 })
         });
         assert.strictEqual(mInv2Res.status, 201);
-        await fetch(`${userBaseUrl}/api/investments/simulate-day`, {
+        const mInv2Data = await mInv2Res.json();
+        await fetch(`${adminBaseUrl}/api/admin/investments/${mInv2Data.investment.id}/action`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${mData.token}` }
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+          body: JSON.stringify({ action: 'simulate-day' })
         });
         const l2b = await (await fetch(`${userBaseUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${leaderToken}` } })).json();
         assert.strictEqual(l2b.referralSummary.referralEarned, 50);

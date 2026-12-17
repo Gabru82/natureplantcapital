@@ -636,41 +636,6 @@ async function handleApi(req, res, pathname) {
     return store.sendJson(res, outcome.status, outcome.payload);
   }
 
-  if (req.method === 'POST' && pathname === '/api/investments/simulate-day') {
-    const outcome = await db.mutateDb((sqlDb) => {
-      const session = getSessionRow(sqlDb, req);
-      if (!session) return { status: 401, payload: { error: 'Authentication required. Please log in.' } };
-
-      const activeRows = db
-        .queryAll(sqlDb, "SELECT * FROM investments WHERE user_id = ? AND status = 'active'", [session.user.id])
-        .map(db.mapInvestmentRow);
-
-      if (activeRows.length === 0) {
-        return { status: 400, payload: { error: 'You have no active machine investments yet.' } };
-      }
-
-      activeRows.forEach((inv) => {
-        const current = store.computeInvestmentState(inv);
-        if (current.elapsedDays < inv.durationDays) {
-          db.runSql(sqlDb, 'UPDATE investments SET simulated_days = ? WHERE id = ?', [
-            current.elapsedDays + 1,
-            inv.id
-          ]);
-        }
-      });
-
-      return {
-        status: 200,
-        payload: {
-          message: 'Advanced active machines by +1 operating day. Claim your accrued returns!',
-          ...db.buildUserPayloadSql(sqlDb, session.user.id)
-        }
-      };
-    });
-
-    return store.sendJson(res, outcome.status, outcome.payload);
-  }
-
   const claimMatch = pathname.match(/^\/api\/investments\/([^/]+)\/claim$/);
   if (req.method === 'POST' && claimMatch) {
     const invId = claimMatch[1];
@@ -695,7 +660,7 @@ async function handleApi(req, res, pathname) {
       if (computed.claimableDays <= 0) {
         return {
           status: 400,
-          payload: { error: 'No new daily yield ready to claim yet. Click "+1 Operating Day" to test next-day payout.' }
+          payload: { error: 'No new daily yield ready to claim yet. Daily returns accrue automatically every 24 hours.' }
         };
       }
 
