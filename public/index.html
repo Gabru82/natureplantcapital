@@ -909,6 +909,38 @@
     </div>
   </div>
 
+  <!-- REFERRAL INVESTMENT REQUIRED POPUP (SHOWN ONLY WHEN USER TRIES TO WITHDRAW WITH AVAILABLE BALANCE) -->
+  <div id="referral-required-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="ref-req-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge-soft" style="color: var(--amber);">Withdrawal Notice</span>
+          <h3 id="ref-req-title">Referred Friend Investment Required</h3>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="referral-required-modal"
+          aria-label="Close">&times;</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="form-error" id="ref-req-message" style="margin-bottom:0;">
+          At least 1 referred friend must join and invest in a machine plan before you can withdraw.
+        </div>
+        <div class="modal-wallet-row" style="margin-bottom:0;">
+          <span>Your Referral Code</span>
+          <strong id="ref-req-code">NP------</strong>
+        </div>
+        <p class="stat-sub">
+          Share your invite link below. Once your friend registers with your code and invests in a machine plan,
+          you also earn up to ₹50 referral income and can withdraw immediately.
+        </p>
+        <div class="modal-actions">
+          <button type="button" id="ref-req-copy-btn" class="btn btn-outline">Copy Invite Link</button>
+          <button type="button" id="ref-req-goto-btn" class="btn btn-primary">Go to Referral &amp; Team</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- PUBLIC CUSTOMER CARE MODAL (FOR VISITORS BEFORE LOGIN) -->
   <div id="public-support-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
     aria-labelledby="public-support-title">

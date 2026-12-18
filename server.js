@@ -465,6 +465,28 @@ async function handleApi(req, res, pathname) {
         };
       }
 
+      // Only checked AFTER verifying user has the required withdrawable amount
+      const refStats = db.getInvestedReferralStats(sqlDb, session.user.id);
+      const reqCount = refStats.requiredReferredCount || 1;
+      if (refStats.investedReferredCount < reqCount) {
+        return {
+          status: 403,
+          payload: {
+            code: 'REFERRAL_INVESTMENT_REQUIRED',
+            requiredReferredCount: reqCount,
+            hasBigPlanInvestment: refStats.hasBigPlanInvestment,
+            totalReferredCount: refStats.totalReferredCount,
+            investedReferredCount: refStats.investedReferredCount,
+            error:
+              reqCount >= 2
+                ? `2 referred friends must invest in a machine plan before withdrawal (${refStats.investedReferredCount}/2 invested so far).`
+                : refStats.totalReferredCount > 0
+                  ? 'Your referred friend created an account, but has not invested yet. At least 1 referred friend must complete a machine investment before you can withdraw.'
+                  : 'At least 1 referred friend must join using your referral code and invest in a machine plan before you can withdraw.'
+          }
+        };
+      }
+
       const newBalance = store.roundMoney(session.user.walletBalance - amount);
       db.runSql(sqlDb, 'UPDATE users SET wallet_balance = ?, withdrawal_unlocked_at = 0 WHERE id = ?', [
         newBalance,
