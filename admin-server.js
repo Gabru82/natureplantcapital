@@ -70,7 +70,8 @@ function buildAdminPayloadSql(sqlDb) {
       totalInvestedAllTime: store.roundMoney(userInvestments.reduce((s, i) => s + i.amount, 0)),
       teamMembersCount,
       storedInvestments: userInvestments,
-      pendingRequestsCount: userTxns.filter((t) => t.status === 'pending').length
+      pendingRequestsCount: userTxns.filter((t) => t.status === 'pending').length,
+      withdrawalLock: db.computeWithdrawalLock(sqlDb, u.id)
     };
   });
 
@@ -565,6 +566,40 @@ async function handleAdminApi(req, res, pathname) {
         status: 200,
         payload: {
           message: `Permanently deleted user account "${u.fullName}" (${u.email}).`,
+          ...buildAdminPayloadSql(sqlDb)
+        }
+      };
+    });
+
+    return store.sendJson(res, outcome.status, outcome.payload);
+  }
+
+  const unlockWdMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/unlock-withdrawal$/);
+  if (req.method === 'POST' && unlockWdMatch) {
+    const uId = unlockWdMatch[1];
+    const outcome = await db.mutateDb((sqlDb) => {
+      const adm = getAdminSession(sqlDb, req);
+      if (!adm) return { status: 401, payload: { error: 'Admin authentication required.' } };
+
+      const row = db.queryOne(sqlDb, 'SELECT * FROM users WHERE id = ?', [uId]);
+      if (!row) return { status: 404, payload: { error: 'User not found.' } };
+      const targetUser = db.mapUserRow(row);
+      const lock = db.computeWithdrawalLock(sqlDb, uId);
+
+      if (lock.reason === 'pending') {
+        return {
+          status: 400,
+          payload: { error: `Approve or reject ${targetUser.fullName}'s pending withdrawal request first.` }
+        };
+      }
+
+      const unlockStamp = Math.max(Date.now(), (lock.lastWithdrawalAt || 0) + 1);
+      db.runSql(sqlDb, 'UPDATE users SET withdrawal_unlocked_at = ? WHERE id = ?', [unlockStamp, uId]);
+
+      return {
+        status: 200,
+        payload: {
+          message: `Withdrawal unlocked for ${targetUser.fullName}! User can now withdraw again this week.`,
           ...buildAdminPayloadSql(sqlDb)
         }
       };

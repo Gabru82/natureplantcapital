@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
   referral_code TEXT UNIQUE,
   referred_by TEXT,
   referral_earned REAL NOT NULL DEFAULT 0,
+  withdrawal_unlocked_at INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 

@@ -323,6 +323,18 @@
 
         const isSuspended = u.accountStatus === 'suspended';
         const acctBadgeCls = isSuspended ? 'status-rejected' : 'status-active';
+        const wdLock = u.withdrawalLock || {};
+        const wdCooldown = Boolean(wdLock.locked && wdLock.reason === 'cooldown');
+        const wdPending = Boolean(wdLock.locked && wdLock.reason === 'pending');
+        const wdHrsLeft = wdCooldown ? Math.max(1, Math.ceil((wdLock.remainingMs || 0) / 3600000)) : 0;
+        const wdDaysLeft = Math.floor(wdHrsLeft / 24);
+        const wdRemHrs = wdHrsLeft % 24;
+        const wdStatusText = wdPending
+          ? 'Pending Request'
+          : wdCooldown
+            ? `Weekly Locked (${wdDaysLeft}d ${wdRemHrs}h)`
+            : 'Unlocked (Ready)';
+        const wdStatusCls = wdPending || wdCooldown ? 'text-amber' : 'text-emerald';
 
         return `
           <article class="user-vault-card">
@@ -354,6 +366,11 @@
                   <button type="button" class="btn btn-primary btn-sm" data-adm-wallet-action="give" data-adm-user="${escapeHtml(u.id)}">+ Give Money</button>
                   <button type="button" class="btn btn-ghost btn-sm" data-adm-wallet-action="cut" data-adm-user="${escapeHtml(u.id)}">- Cut Amount</button>
                 </div>
+                ${
+                  wdCooldown
+                    ? `<button type="button" class="btn btn-primary btn-sm" data-adm-unlock-wd="${escapeHtml(u.id)}" data-adm-user-name="${escapeHtml(u.fullName)}">Unlock Withdrawal</button>`
+                    : `<button type="button" class="btn btn-outline btn-sm" data-adm-unlock-wd="${escapeHtml(u.id)}" data-adm-user-name="${escapeHtml(u.fullName)}">Unlock Withdrawal</button>`
+                }
                 <button type="button" class="btn ${isSuspended ? 'btn-primary' : 'btn-outline'} btn-sm" data-adm-toggle-user="${escapeHtml(u.id)}" data-adm-next-status="${isSuspended ? 'active' : 'suspended'}">
                   ${isSuspended ? 'Activate Account' : 'Suspend Account'}
                 </button>
@@ -383,6 +400,10 @@
               <div>
                 <span>Total Withdrawn</span>
                 <strong>${fmtMoney(u.totalWithdrawn)}</strong>
+              </div>
+              <div>
+                <span>Withdrawal Access</span>
+                <strong class="${wdStatusCls}">${wdStatusText}</strong>
               </div>
             </div>
 
@@ -428,6 +449,22 @@
               amount,
               note: mode === 'cut' ? `Admin Deducted ₹${Math.abs(entered)}` : `Admin Added ₹${Math.abs(entered)}`
             })
+          });
+          state.adminData = data;
+          renderAdmin();
+          showToast(data.message);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-adm-unlock-wd]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const userId = btn.getAttribute('data-adm-unlock-wd');
+        try {
+          const data = await adminApi(`/api/admin/users/${userId}/unlock-withdrawal`, {
+            method: 'POST'
           });
           state.adminData = data;
           renderAdmin();

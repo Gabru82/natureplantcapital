@@ -608,6 +608,99 @@ async function runTests() {
     assert.strictEqual(fullMaxWdData.user.withdrawableBalance, 0);
     assert.strictEqual(fullMaxWdData.user.withdrawalLock.locked, true);
 
+    // 10c. Admin Unlock Withdrawal multiple times in the same week
+    const fullMaxWdTxn = fullMaxWdData.transactions.find((t) => t.type === 'withdrawal' && t.status === 'pending');
+    // Cannot unlock while still pending review
+    assert.strictEqual(
+      (
+        await fetch(`${adminBaseUrl}/api/admin/users/${bigReg.user.id}/unlock-withdrawal`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` }
+        })
+      ).status,
+      400
+    );
+    // Admin approves 1st withdrawal -> user is in 1-week cooldown
+    assert.strictEqual(
+      (
+        await fetch(`${adminBaseUrl}/api/admin/requests/${fullMaxWdTxn.id}/approve`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` }
+        })
+      ).status,
+      200
+    );
+
+    // User earns 4 more days = 4 * 64.95 = ₹259.80 withdrawable, but blocked by 1-week cooldown
+    for (let d = 0; d < 4; d++) {
+      await fetch(`${adminBaseUrl}/api/admin/investments/${bigInvData.investment.id}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ action: 'simulate-day' })
+      });
+    }
+    await fetch(`${userBaseUrl}/api/investments/${bigInvData.investment.id}/claim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bigToken}` }
+    });
+    const blockedSameWeekRes = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bigToken}` },
+      body: JSON.stringify({ amount: 120, destination: 'Blocked Same Week UPI' })
+    });
+    assert.strictEqual(blockedSameWeekRes.status, 400);
+    assert.strictEqual((await blockedSameWeekRes.json()).code, 'WITHDRAWAL_WEEKLY_LOCKED');
+
+    // Admin unlocks withdrawal #1 -> user can withdraw ₹120 in the same week
+    const admUnlock1Res = await fetch(`${adminBaseUrl}/api/admin/users/${bigReg.user.id}/unlock-withdrawal`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.strictEqual(admUnlock1Res.status, 200);
+    const admUnlock1Data = await admUnlock1Res.json();
+    assert.strictEqual(admUnlock1Data.users.find((u) => u.id === bigReg.user.id).withdrawalLock.locked, false);
+
+    const sameWeekWd2Res = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bigToken}` },
+      body: JSON.stringify({ amount: 120, destination: 'Admin Unlocked #1 UPI' })
+    });
+    assert.strictEqual(sameWeekWd2Res.status, 201);
+    const sameWeekWd2Data = await sameWeekWd2Res.json();
+    assert.strictEqual(sameWeekWd2Data.user.withdrawalLock.locked, true);
+    const wd2Txn = sameWeekWd2Data.transactions.find((t) => t.type === 'withdrawal' && t.status === 'pending');
+    await fetch(`${adminBaseUrl}/api/admin/requests/${wd2Txn.id}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+
+    // Without another Admin unlock, 3rd withdrawal is blocked again
+    const blockedBeforeUnlock2Res = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bigToken}` },
+      body: JSON.stringify({ amount: 139.8, destination: 'Blocked Before Unlock 2' })
+    });
+    assert.strictEqual(blockedBeforeUnlock2Res.status, 400);
+    assert.strictEqual((await blockedBeforeUnlock2Res.json()).code, 'WITHDRAWAL_WEEKLY_LOCKED');
+
+    // Admin unlocks withdrawal a 2nd time in the same week -> user withdraws remaining ₹139.80!
+    assert.strictEqual(
+      (
+        await fetch(`${adminBaseUrl}/api/admin/users/${bigReg.user.id}/unlock-withdrawal`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` }
+        })
+      ).status,
+      200
+    );
+    const sameWeekWd3Res = await fetch(`${userBaseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bigToken}` },
+      body: JSON.stringify({ amount: 139.8, destination: 'Admin Unlocked #2 UPI' })
+    });
+    assert.strictEqual(sameWeekWd3Res.status, 201);
+    assert.strictEqual((await sameWeekWd3Res.json()).user.withdrawableBalance, 0);
+
     // 11. Customer care inquiry + Admin reply on standalone Admin server
     const supData = await (
       await fetch(`${userBaseUrl}/api/support/inquiries`, {

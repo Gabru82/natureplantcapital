@@ -488,7 +488,10 @@ async function handleApi(req, res, pathname) {
       }
 
       const newBalance = store.roundMoney(session.user.walletBalance - amount);
-      db.runSql(sqlDb, 'UPDATE users SET wallet_balance = ? WHERE id = ?', [newBalance, session.user.id]);
+      db.runSql(sqlDb, 'UPDATE users SET wallet_balance = ?, withdrawal_unlocked_at = 0 WHERE id = ?', [
+        newBalance,
+        session.user.id
+      ]);
       db.runSql(
         sqlDb,
         `INSERT INTO transactions (
