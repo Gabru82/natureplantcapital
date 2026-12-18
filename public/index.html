@@ -568,10 +568,8 @@
             <ul>
               <li><strong>Tier 1 (₹299)</strong> earns <strong>1.6x (₹478.40)</strong> and <strong>Tier 2
                   (₹599)</strong>
-                earns <strong>1.7x (₹1,018.30)</strong> in 10 days (1 referred friend investment needed to withdraw).
-              </li>
-              <li><strong>Larger plans (₹1,299 – ₹9,999)</strong> earn <strong>1.8x to 2.0x</strong> total return and
-                require <strong>2 referred friend investments</strong> to withdraw.</li>
+                earns <strong>1.7x (₹1,018.30)</strong> in 10 days.</li>
+              <li><strong>Larger plans (₹1,299 – ₹9,999)</strong> earn <strong>1.8x to 2.0x</strong> total return.</li>
               <li>Claim daily earnings in <strong>My Machines</strong> and get 100% of your invested amount back when
                 the plan completes.</li>
             </ul>
@@ -610,8 +608,7 @@
               <li>You can withdraw <strong>only earned machine returns and referral extra income</strong> (added deposit
                 funds must be invested first).</li>
               <li>Withdrawal limit is <strong>Minimum ₹100</strong> up to your <strong>full available withdrawable
-                  balance</strong>. Plan 1 &amp; 2 (1.6x–1.7x) require <strong>1 referred friend investment</strong>;
-                larger plans (1.8x–2.0x) require <strong>2 referred friend investments</strong>.</li>
+                  balance</strong>.</li>
               <li>You can withdraw <strong>1 time every week</strong> — after a withdrawal, a <strong>7-day countdown
                   timer</strong> unlocks your next withdrawal.</li>
               <li>All withdrawal requests are reviewed and approved by Admin in your Bank Account or UPI ID.</li>
@@ -909,38 +906,6 @@
           <button type="submit" id="withdraw-submit-btn" class="btn btn-primary">Request Payout</button>
         </div>
       </form>
-    </div>
-  </div>
-
-  <!-- REFERRAL INVESTMENT REQUIRED POPUP (SHOWN ONLY WHEN USER HAS WITHDRAWABLE AMOUNT) -->
-  <div id="referral-required-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
-    aria-labelledby="ref-req-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <span class="badge-soft" style="color: var(--amber);">Withdrawal Condition</span>
-          <h3 id="ref-req-title">1 Referred Friend Investment Required</h3>
-        </div>
-        <button type="button" class="icon-close" data-close-modal="referral-required-modal"
-          aria-label="Close">&times;</button>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:14px;">
-        <div class="form-error" id="ref-req-message" style="margin-bottom:0;">
-          At least 1 referred friend must join and invest in a machine plan before you can withdraw.
-        </div>
-        <div class="modal-wallet-row" style="margin-bottom:0;">
-          <span>Your Referral Code</span>
-          <strong id="ref-req-code">NP------</strong>
-        </div>
-        <p class="stat-sub">
-          Remember: Once your friend registers with your code, adds money, and invests in any machine (e.g. ₹299 plan),
-          you earn up to ₹50 one-time referral income (₹25 + ₹25) and unlock withdrawals immediately!
-        </p>
-        <div class="modal-actions">
-          <button type="button" id="ref-req-copy-btn" class="btn btn-outline">Copy Invite Link</button>
-          <button type="button" id="ref-req-goto-btn" class="btn btn-primary">Go to Referral &amp; Team</button>
-        </div>
-      </div>
     </div>
   </div>
 

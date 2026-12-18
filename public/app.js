@@ -1078,13 +1078,12 @@
     }
 
     const hintEl = $('withdraw-eligibility-hint');
-    const reqRefs = Number((state.referralSummary && state.referralSummary.requiredReferredCount) || 1);
     if (withdrawable < 100) {
       hintEl.textContent =
         'You need at least ₹100 in earned returns to withdraw. Invest in a machine and collect returns first.';
       hintEl.style.color = 'var(--amber)';
     } else {
-      hintEl.textContent = `Eligible to withdraw ₹100 up to ${fmtMoney(withdrawable)} (once per week • requires ${reqRefs} referred friend investment${reqRefs > 1 ? 's' : ''}).`;
+      hintEl.textContent = `Eligible to withdraw ₹100 up to ${fmtMoney(withdrawable)} (once per week).`;
       hintEl.style.color = 'var(--text-soft)';
     }
     syncWithdrawalTimer();
@@ -1100,43 +1099,6 @@
   $('withdraw-max-btn').addEventListener('click', () => {
     const withdrawable = Math.round(Number(state.user.withdrawableBalance || 0) * 100) / 100;
     $('withdraw-amount').value = withdrawable > 0 ? String(withdrawable) : '';
-  });
-
-  function openReferralRequiredPopup(customMessage, customReqCount) {
-    const r = state.referralSummary || {};
-    const totalReferred = Number(r.teamCount || 0);
-    const investedReferred = Number(r.investedTeamCount || 0);
-    const reqCount = Number(customReqCount || r.requiredReferredCount || 1);
-
-    $('ref-req-title').textContent = `${reqCount} Referred Friend Investment${reqCount > 1 ? 's' : ''} Required`;
-    const defaultMsg =
-      reqCount >= 2
-        ? `Big investment plans (1.8x–2.0x) require 2 referred friends to invest before withdrawal (${investedReferred}/2 invested so far).`
-        : totalReferred > 0
-          ? 'Your referred friend has created an account, but has not invested in a machine yet. At least 1 referred friend must complete an investment before you can withdraw.'
-          : 'You have not referred any friend yet. At least 1 referred friend must join using your referral code and invest in a machine plan before you can withdraw.';
-
-    $('ref-req-message').textContent = customMessage || defaultMsg;
-    $('ref-req-code').textContent = r.referralCode || (state.user && state.user.referralCode) || 'NP------';
-    closeModal('withdraw-modal');
-    openModal('referral-required-modal');
-  }
-
-  $('ref-req-copy-btn').addEventListener('click', async () => {
-    const code = $('ref-req-code').textContent.trim();
-    const link = `${window.location.origin}/?ref=${encodeURIComponent(code)}`;
-    try {
-      await navigator.clipboard.writeText(link);
-      showToast('Copied invite link! Share it with a friend.');
-    } catch (_) {
-      showToast(link);
-    }
-  });
-
-  $('ref-req-goto-btn').addEventListener('click', () => {
-    closeModal('referral-required-modal');
-    setActiveNav('referrals');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   $('withdraw-form').addEventListener('submit', async (e) => {
@@ -1172,14 +1134,6 @@
       return;
     }
 
-    // 3. Only when user HAS the required withdrawable amount, check if required referred friends (1 or 2) invested
-    const investedTeamCount = Number((state.referralSummary && state.referralSummary.investedTeamCount) || 0);
-    const requiredTeamCount = Number((state.referralSummary && state.referralSummary.requiredReferredCount) || 1);
-    if (investedTeamCount < requiredTeamCount) {
-      openReferralRequiredPopup(null, requiredTeamCount);
-      return;
-    }
-
     try {
       const data = await api('/api/wallet/withdraw', {
         method: 'POST',
@@ -1190,10 +1144,6 @@
       renderAll();
       showToast(data.message);
     } catch (err) {
-      if (err.code === 'REFERRAL_INVESTMENT_REQUIRED') {
-        openReferralRequiredPopup(err.message, err.data && err.data.requiredReferredCount);
-        return;
-      }
       if (err.code === 'WITHDRAWAL_WEEKLY_LOCKED' && err.data && err.data.withdrawalLock) {
         state.user.withdrawalLock = err.data.withdrawalLock;
         syncWithdrawalTimer();
